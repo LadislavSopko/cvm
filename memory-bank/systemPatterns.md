@@ -130,7 +130,8 @@ DebuggableExecution
 ?feature10::tddab{RED→GREEN→GREEN-GATE→VERIFY→MB→COMMIT};gates=JSON per item,verdict by program{planned,¬built}
 @detection::deducePlanType{autoDetectFromStructure}
 @compiler::parsePlan{packages/mcp-server/src/lib/mcp-server.ts}
-@output::.cvm/uplan.json{type+mission+sourceFile+sourceFiles+blocks[id/title/intro/red/redKeys/success/planRef]}
+@output::.cvm/uplan.json{type+mission+sourceFile+sourceFiles+blocks[id/title/intro/red/redItems/redKeys/success/successItems/planRef]}
+@builder::packages/mcp-server/src/lib/uplan.ts{buildUplan;single source for parsePlan+tests}
 @resumption::.cvm/uplan-progress.json{applicationLevelCheckpoint}
 ↳reference-impl::tddab-parser.ts{lexing+parsing}
 ↳executor::apps/cvm-server/programs/planexecutor.ts{shipped to dist/programs;loadFile '@planexecutor';checkpoint+resume}

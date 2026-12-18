@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { parseTddabPlan } from './tddab-parser.js';
+import { buildUplan } from './uplan.js';
 import { VMManager } from '@cvm/vm';
 import { FileStorageAdapter } from '@cvm/storage';
 import { SandboxedFileSystem } from '@cvm/vm';
@@ -53,18 +54,7 @@ describe('TDDAB E2E Pipeline', () => {
     const result = parseTddabPlan(planMd, 'sample-plan.md');
     const plan = result.plan!;
 
-    const uplanData = {
-      mission: plan.mission,
-      sourceFile: plan.sourceFile,
-      blocks: plan.blocks.map(b => ({
-        id: b.id,
-        title: b.title,
-        intro: b.intro,
-        red: b.redTests.map(t => '- ' + t).join('\n'),
-        success: b.success.map(s => '- [ ] ' + s).join('\n'),
-        planRef: `See ${plan.sourceFile} lines ${b.startLine}-${b.endLine}`,
-      })),
-    };
+    const uplanData = buildUplan(plan.mission, plan.sourceFile, plan.blocks.map(block => ({ block, refFile: plan.sourceFile })));
 
     expect(uplanData.blocks).toHaveLength(3);
     expect(uplanData.blocks[0].id).toBe('01-greeting');

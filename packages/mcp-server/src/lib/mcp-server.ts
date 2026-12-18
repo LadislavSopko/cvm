@@ -11,28 +11,8 @@ import { readFile, writeFile, mkdir, rename } from 'fs/promises';
 import { resolve, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { parseTddabPlan, parseFilesTag } from './tddab-parser.js';
+import { buildUplan, findDuplicateRedKey, type Uplan, type UplanSource } from './uplan.js';
 import { DeleteConfirmations, DELETE_TOKEN_TTL_SECONDS } from './delete-confirmation.js';
-
-function deducePlanType(blocks: { isAction: boolean }[]): 'tddab' | 'step' {
-  const hasAction = blocks.some(b => b.isAction);
-  const hasTest = blocks.some(b => !b.isAction);
-  if (hasAction && !hasTest) return 'step';
-  return 'tddab';
-}
-
-function toRedKey(test: string): string {
-  return test.replace(/[^a-zA-Z0-9 ]/g, '').trim().replace(/ +/g, '_').toLowerCase();
-}
-
-function findDuplicateRedKey(redTests: string[]): string | undefined {
-  const seen = new Set<string>();
-  for (const t of redTests) {
-    const key = toRedKey(t);
-    if (seen.has(key)) return key;
-    seen.add(key);
-  }
-  return undefined;
-}
 
 const BUILTIN_PROGRAMS: Record<string, string> = {
   '@planexecutor': 'planexecutor.ts',
@@ -511,7 +491,7 @@ export class CVMMcpServer {
         const markdown = await readFile(resolvedPath, 'utf-8');
         const subFiles = parseFilesTag(markdown);
 
-        let uplanData;
+        let uplanData: Uplan;
 
         if (subFiles.length === 0) {
           const result = parseTddabPlan(markdown, filePath);
@@ -534,20 +514,7 @@ export class CVMMcpServer {
               };
             }
           }
-          uplanData = {
-            type: deducePlanType(plan.blocks),
-            mission: plan.mission,
-            sourceFile: plan.sourceFile,
-            blocks: plan.blocks.map(b => ({
-              id: b.id,
-              title: b.title,
-              intro: b.intro,
-              red: b.redTests.map(t => '- ' + t).join('\n'),
-              redKeys: b.redTests.map(t => toRedKey(t)),
-              success: b.success.map(s => '- [ ] ' + s).join('\n'),
-              planRef: `See ${plan.sourceFile} lines ${b.startLine}-${b.endLine}`,
-            })),
-          };
+          uplanData = buildUplan(plan.mission, plan.sourceFile, plan.blocks.map(block => ({ block, refFile: plan.sourceFile })));
         } else {
           const baseDir = dirname(resolvedPath);
           const indexResult = parseTddabPlan(markdown, filePath, { requireBlocks: false });
@@ -560,7 +527,7 @@ export class CVMMcpServer {
           }
           const mission = indexResult.plan!.mission;
 
-          const allBlocks: { id: string; title: string; intro: string; red: string; redKeys: string[]; success: string; planRef: string; isAction: boolean }[] = [];
+          const allBlocks: UplanSource[] = [];
           const seenIds = new Set<string>();
           const sourceFiles = [resolvedPath];
 
@@ -602,26 +569,11 @@ export class CVMMcpServer {
                   isError: true
                 };
               }
-              allBlocks.push({
-                id: block.id,
-                title: block.title,
-                intro: block.intro,
-                red: block.redTests.map(t => '- ' + t).join('\n'),
-                redKeys: block.redTests.map(t => toRedKey(t)),
-                success: block.success.map(s => '- [ ] ' + s).join('\n'),
-                planRef: `See ${subPath} lines ${block.startLine}-${block.endLine}`,
-                isAction: block.isAction,
-              });
+              allBlocks.push({ block, refFile: subPath });
             }
           }
 
-          uplanData = {
-            type: deducePlanType(allBlocks),
-            mission,
-            sourceFile: resolvedPath,
-            sourceFiles,
-            blocks: allBlocks,
-          };
+          uplanData = buildUplan(mission, resolvedPath, allBlocks, sourceFiles);
         }
 
         const dataDir = resolve(this.dataDir);

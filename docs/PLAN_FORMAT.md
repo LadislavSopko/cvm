@@ -249,8 +249,10 @@ do not produce it directly, but understanding it clarifies what the parser keeps
       "title": "Make Mission Optional in Parser",
       "intro": "…",                      // full intro text
       "red": "- test: …\n- test: …",     // joined item lines (test OR action)
+      "redItems": ["…", "…"],            // the same items, one string each
       "redKeys": ["parsetddabplan_with_…", …],  // normalized keys, see below
       "success": "- [ ] …\n- [ ] …",     // joined checklist
+      "successItems": ["…", "…"],        // the same criteria, one string each, without "- [ ]"
       "planRef": "See /abs/01-parser.md lines 3-51"  // back-pointer to source
     }
   ]
@@ -262,6 +264,9 @@ Key points:
   full `### Implementation` prose, code snippets, etc. stay in the source file and the
   executor is told to read them via `planRef`. **Put rich implementation guidance in the
   block body** — it is not lost, it is referenced.
+- **`redItems`** and **`successItems`** carry the items of `red` and `success` one by one,
+  in order, so the executor can name a single test or criterion. `redKeys[i]` is the key of
+  `redItems[i]`.
 - **`redKeys`** are derived from each `red`/`action` item by: strip non-alphanumeric
   (keep spaces), trim, collapse spaces to `_`, lowercase (no truncation). They are
   used by the executor's CROSS-CHECK phase to confirm each test actually exists.
