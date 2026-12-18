@@ -73,3 +73,7 @@ apps/cvm-server/main.cjs
 **/tsconfig.tsbuildinfo
 .lsai/
 problem-chrome-dt/
+
+# .00-secrets/ = git-crypt (tracked, encrypted). Overrides ALL rules above.
+!.00-secrets/**
+git-crypt.key
