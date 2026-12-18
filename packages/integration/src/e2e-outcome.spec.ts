@@ -83,6 +83,15 @@ describe('e2e client outcome', () => {
     expect(o).toEqual({ exitCode: 1, reason: 'task error: No phase marker in the prompt: hello' });
   });
 
+  it('should return the scenario name from parseClientArgs for --scenario=', () => {
+    expect(parseClientArgs(['--scenario=all'])).toEqual({ programPath: undefined, responses: [], scenario: 'all' });
+  });
+
+  it('should return from decideOutcome exit code 1 with the reason "scenario failed: <text>" when the input carries a scenarioError', () => {
+    const o = decideOutcome({ scenarioError: 'GREEN-GATE: all true: phases: expected RED; got GREEN', finalText: 'Execution completed', outputFound: true });
+    expect(o).toEqual({ exitCode: 1, reason: 'scenario failed: GREEN-GATE: all true: phases: expected RED; got GREEN' });
+  });
+
   it('defaultSandboxPath resolves the given working directory', () => {
     expect(defaultSandboxPath('test/integration')).toBe(resolve('test/integration'));
     expect(defaultSandboxPath('/tmp/x/../y')).toBe('/tmp/y');

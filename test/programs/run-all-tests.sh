@@ -190,6 +190,8 @@ echo -e "\n${YELLOW}=== 12-planexecutor ===${NC}"
 # The real planexecutor, through parsePlan, loadFile @planexecutor, getTask and submitTask
 run_test "--plan=../programs/tddab/sample-plan.md"
 run_test "--plan=../programs/tddab/sample-step-plan.md"
+# Every scenario of packages/mcp-server/src/lib/testing/plan-scenarios.ts (test/programs/tddab/README.md)
+run_test "--scenario=all"
 
 # Summary
 echo -e "\n${YELLOW}======================================${NC}"

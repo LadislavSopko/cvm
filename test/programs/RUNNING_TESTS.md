@@ -88,6 +88,11 @@ cd test/integration
 npx tsx mcp-test-client.ts --plan=../programs/tddab/sample-plan.md
 ```
 
+With `--scenario=<name>|all` the client runs the planexecutor scenarios (wrong, malformed and
+skipped answers at each gate) and checks the phases of every run:
+`bash test/programs/run-plan-scenarios.sh`. What they cover and how to add one:
+[tddab/README.md](tddab/README.md).
+
 ## Common CC Response Patterns
 
 Some tests require specific CC responses:

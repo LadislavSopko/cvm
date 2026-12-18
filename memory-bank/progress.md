@@ -7,7 +7,8 @@
 ⚡10-submit-wording{2026-12-18;issue #14;tasks/10-submit-wording/}
 ✓LISTEN+BRAINSTORM+ANALYZE+INVENTORY+PROPOSE
 ✓PLAN{plan.md 8 blocks;/dev:j-review-plan approved after 3 fixes;c7099a9 pushed}
-✓DEVELOP::8/8{run-10-submit-wording;FINAL REVIEW pending}
+✓DEVELOP::8/8{run-10-submit-wording;FINAL REVIEW✓}
+✓scenarios{81 in VM+MCP;e2e 67/67;tests 1427}
 ✓01-compiler-unsupported-operators{12 tests;parser 265;fast 1270 green}
 ✓02-compiler-all-declarators{4 tests;parser 267,vm 681}
 ✓03-compiler-short-circuit{2 bytecode+9 VM tests;14 parser assertions to new shape;parser 269,vm 690;e2e 64/64}

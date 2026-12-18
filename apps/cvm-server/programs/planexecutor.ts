@@ -131,17 +131,73 @@ function main() {
           "A criterion you did not check because an earlier one failed is false. " +
           "SUCCESS CRITERIA:" + verifyList + " " +
           "Complete this JSON — set each value to true (the criterion holds) or false (it does not): " + gateTemplate + toolsReminder + scopeBlock + submitJson);
-        var gateStart = gateAnswer.indexOf("{");
-        var gateEnd = gateAnswer.lastIndexOf("}");
-        var gateResult: Record<string, unknown> | null = null;
-        if (gateStart >= 0 && gateEnd > gateStart) {
-          gateResult = JSON.parse(gateAnswer.substring(gateStart, gateEnd + 1));
+        var gateOpens: number[] = [];
+        var gateCloses: number[] = [];
+        var gc = 0;
+        while (gc < gateAnswer.length) {
+          if (gateAnswer.charAt(gc) === "{") {
+            gateOpens.push(gc);
+          } else if (gateAnswer.charAt(gc) === "}") {
+            gateCloses.push(gc);
+          }
+          gc = gc + 1;
         }
+        var gateCandidates: Record<string, unknown>[] = [];
+        var gateFrom = 0;
+        var go = 0;
+        while (go < gateOpens.length) {
+          if (gateOpens[go] >= gateFrom) {
+            var gx = gateCloses.length - 1;
+            var gateObject: Record<string, unknown> | null = null;
+            while (gx >= 0 && gateObject === null && gateCloses[gx] > gateOpens[go]) {
+              gateObject = JSON.parse(gateAnswer.substring(gateOpens[go], gateCloses[gx] + 1));
+              if (gateObject === null) {
+                gx = gx - 1;
+              }
+            }
+            if (gateObject !== null) {
+              gateFrom = gateCloses[gx] + 1;
+              var gateHasKey = false;
+              var gh = 0;
+              while (gh < gateKeys.length) {
+                if (gateObject[gateKeys[gh]] !== undefined) {
+                  gateHasKey = true;
+                }
+                gh = gh + 1;
+              }
+              if (gateHasKey) {
+                gateCandidates.push(gateObject);
+              }
+            }
+          }
+          go = go + 1;
+        }
+        var gateAnswers: Record<string, unknown>[] = [];
+        var gq = 0;
+        while (gq < gateCandidates.length) {
+          var gateFilled = false;
+          var gv = 0;
+          while (gv < gateKeys.length) {
+            var gateCandidateValue = gateCandidates[gq][gateKeys[gv]];
+            if (gateCandidateValue !== undefined && gateCandidateValue !== null) {
+              gateFilled = true;
+            }
+            gv = gv + 1;
+          }
+          if (gateFilled || gateCandidates.length === 1) {
+            gateAnswers.push(gateCandidates[gq]);
+          }
+          gq = gq + 1;
+        }
+        var gateResult: Record<string, unknown> | null = null;
         gateProblem = "";
         var gateFailed: string[] = [];
-        if (gateResult === null) {
-          gateProblem = "no valid JSON object found in your answer";
+        if (gateAnswers.length === 0) {
+          gateProblem = "no JSON object with the keys of the template found in your answer";
+        } else if (gateAnswers.length > 1) {
+          gateProblem = "more than one JSON object with the keys of the template found in your answer: send exactly one";
         } else {
+          gateResult = gateAnswers[0];
           var gi = 0;
           while (gi < gateKeys.length) {
             var gateValue = gateResult[gateKeys[gi]];
@@ -221,17 +277,73 @@ function main() {
           "For EACH test below: find it in the actual test file(s) and run it. " +
           "REQUIRED TESTS: " + block.red + " " +
           "Complete this JSON — set each value to true (the test exists and passes) or false (missing or failing): " + gateTemplate + toolsReminder + scopeFocused + submitJson);
-        var gateStart = gateAnswer.indexOf("{");
-        var gateEnd = gateAnswer.lastIndexOf("}");
-        var gateResult: Record<string, unknown> | null = null;
-        if (gateStart >= 0 && gateEnd > gateStart) {
-          gateResult = JSON.parse(gateAnswer.substring(gateStart, gateEnd + 1));
+        var gateOpens: number[] = [];
+        var gateCloses: number[] = [];
+        var gc = 0;
+        while (gc < gateAnswer.length) {
+          if (gateAnswer.charAt(gc) === "{") {
+            gateOpens.push(gc);
+          } else if (gateAnswer.charAt(gc) === "}") {
+            gateCloses.push(gc);
+          }
+          gc = gc + 1;
         }
+        var gateCandidates: Record<string, unknown>[] = [];
+        var gateFrom = 0;
+        var go = 0;
+        while (go < gateOpens.length) {
+          if (gateOpens[go] >= gateFrom) {
+            var gx = gateCloses.length - 1;
+            var gateObject: Record<string, unknown> | null = null;
+            while (gx >= 0 && gateObject === null && gateCloses[gx] > gateOpens[go]) {
+              gateObject = JSON.parse(gateAnswer.substring(gateOpens[go], gateCloses[gx] + 1));
+              if (gateObject === null) {
+                gx = gx - 1;
+              }
+            }
+            if (gateObject !== null) {
+              gateFrom = gateCloses[gx] + 1;
+              var gateHasKey = false;
+              var gh = 0;
+              while (gh < gateKeys.length) {
+                if (gateObject[gateKeys[gh]] !== undefined) {
+                  gateHasKey = true;
+                }
+                gh = gh + 1;
+              }
+              if (gateHasKey) {
+                gateCandidates.push(gateObject);
+              }
+            }
+          }
+          go = go + 1;
+        }
+        var gateAnswers: Record<string, unknown>[] = [];
+        var gq = 0;
+        while (gq < gateCandidates.length) {
+          var gateFilled = false;
+          var gv = 0;
+          while (gv < gateKeys.length) {
+            var gateCandidateValue = gateCandidates[gq][gateKeys[gv]];
+            if (gateCandidateValue !== undefined && gateCandidateValue !== null) {
+              gateFilled = true;
+            }
+            gv = gv + 1;
+          }
+          if (gateFilled || gateCandidates.length === 1) {
+            gateAnswers.push(gateCandidates[gq]);
+          }
+          gq = gq + 1;
+        }
+        var gateResult: Record<string, unknown> | null = null;
         gateProblem = "";
         var gateFailed: string[] = [];
-        if (gateResult === null) {
-          gateProblem = "no valid JSON object found in your answer";
+        if (gateAnswers.length === 0) {
+          gateProblem = "no JSON object with the keys of the template found in your answer";
+        } else if (gateAnswers.length > 1) {
+          gateProblem = "more than one JSON object with the keys of the template found in your answer: send exactly one";
         } else {
+          gateResult = gateAnswers[0];
           var gi = 0;
           while (gi < gateKeys.length) {
             var gateValue = gateResult[gateKeys[gi]];
@@ -287,17 +399,73 @@ function main() {
           "A criterion you did not check because an earlier one failed is false. " +
           "SUCCESS CRITERIA:" + verifyList + " " +
           "Complete this JSON — set each value to true (the criterion holds) or false (it does not): " + gateTemplate + toolsReminder + scopeBlock + submitJson);
-        var gateStart = gateAnswer.indexOf("{");
-        var gateEnd = gateAnswer.lastIndexOf("}");
-        var gateResult: Record<string, unknown> | null = null;
-        if (gateStart >= 0 && gateEnd > gateStart) {
-          gateResult = JSON.parse(gateAnswer.substring(gateStart, gateEnd + 1));
+        var gateOpens: number[] = [];
+        var gateCloses: number[] = [];
+        var gc = 0;
+        while (gc < gateAnswer.length) {
+          if (gateAnswer.charAt(gc) === "{") {
+            gateOpens.push(gc);
+          } else if (gateAnswer.charAt(gc) === "}") {
+            gateCloses.push(gc);
+          }
+          gc = gc + 1;
         }
+        var gateCandidates: Record<string, unknown>[] = [];
+        var gateFrom = 0;
+        var go = 0;
+        while (go < gateOpens.length) {
+          if (gateOpens[go] >= gateFrom) {
+            var gx = gateCloses.length - 1;
+            var gateObject: Record<string, unknown> | null = null;
+            while (gx >= 0 && gateObject === null && gateCloses[gx] > gateOpens[go]) {
+              gateObject = JSON.parse(gateAnswer.substring(gateOpens[go], gateCloses[gx] + 1));
+              if (gateObject === null) {
+                gx = gx - 1;
+              }
+            }
+            if (gateObject !== null) {
+              gateFrom = gateCloses[gx] + 1;
+              var gateHasKey = false;
+              var gh = 0;
+              while (gh < gateKeys.length) {
+                if (gateObject[gateKeys[gh]] !== undefined) {
+                  gateHasKey = true;
+                }
+                gh = gh + 1;
+              }
+              if (gateHasKey) {
+                gateCandidates.push(gateObject);
+              }
+            }
+          }
+          go = go + 1;
+        }
+        var gateAnswers: Record<string, unknown>[] = [];
+        var gq = 0;
+        while (gq < gateCandidates.length) {
+          var gateFilled = false;
+          var gv = 0;
+          while (gv < gateKeys.length) {
+            var gateCandidateValue = gateCandidates[gq][gateKeys[gv]];
+            if (gateCandidateValue !== undefined && gateCandidateValue !== null) {
+              gateFilled = true;
+            }
+            gv = gv + 1;
+          }
+          if (gateFilled || gateCandidates.length === 1) {
+            gateAnswers.push(gateCandidates[gq]);
+          }
+          gq = gq + 1;
+        }
+        var gateResult: Record<string, unknown> | null = null;
         gateProblem = "";
         var gateFailed: string[] = [];
-        if (gateResult === null) {
-          gateProblem = "no valid JSON object found in your answer";
+        if (gateAnswers.length === 0) {
+          gateProblem = "no JSON object with the keys of the template found in your answer";
+        } else if (gateAnswers.length > 1) {
+          gateProblem = "more than one JSON object with the keys of the template found in your answer: send exactly one";
         } else {
+          gateResult = gateAnswers[0];
           var gi = 0;
           while (gi < gateKeys.length) {
             var gateValue = gateResult[gateKeys[gi]];

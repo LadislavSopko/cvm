@@ -5,6 +5,7 @@ import { parseTddabPlan } from './tddab-parser.js';
 import { buildUplan, toRedKey, type Uplan } from './uplan.js';
 import { createPlanCC, phaseOf, templateOf, type PlanOverride, type PlanPhase } from './testing/plan-cc.js';
 import { runInVm, type ProgramRun } from './testing/plan-run.js';
+import { NOT_ACCEPTED, SCENARIOS, SCENARIO_PLAN_DIR, allTrue, answerAt, checkScenario } from './testing/plan-scenarios.js';
 
 const WORKSPACE_ROOT = resolve(process.cwd(), '../..');
 const EXECUTOR_SOURCE = readFileSync(resolve(WORKSPACE_ROOT, 'apps/cvm-server/programs/planexecutor.ts'), 'utf-8');
@@ -12,7 +13,6 @@ const EXECUTOR_SOURCE = readFileSync(resolve(WORKSPACE_ROOT, 'apps/cvm-server/pr
 const UPLAN_PATH = '.cvm/uplan.json';
 const PROGRESS_PATH = '.cvm/uplan-progress.json';
 const MISSION = 'Test mission for planexecutor verification.';
-const NOT_ACCEPTED = 'Your previous answer was not accepted';
 const KEYS_PROBLEM = 'these keys are missing or not true/false:';
 const FOCUSED = 'run ONLY the tests you are writing or touching now';
 const BLOCK_SCOPE = 'run the tests of the project(s)/package(s) this block touches';
@@ -66,12 +66,6 @@ const run = (blocks: BlockSpec[], override?: PlanOverride): Promise<ProgramRun> 
   runInVm(EXECUTOR_SOURCE, createPlanCC(override), planFiles(blocks));
 
 const phases = (prompts: string[]): PlanPhase[] => prompts.map(phaseOf);
-
-const allTrue = (template: string[]): Record<string, boolean> => Object.fromEntries(template.map(key => [key, true]));
-
-// at the given occurrence of a phase, answer with what `answer` builds from the template
-const answerAt = (phase: PlanPhase, occurrences: number[], answer: (template: string[]) => string): PlanOverride =>
-  turn => turn.phase === phase && occurrences.includes(turn.occurrence) ? answer(turn.template ?? []) : undefined;
 
 const withFalse = (key: string) => (template: string[]): string => JSON.stringify({ ...allTrue(template), [key]: false });
 
@@ -331,6 +325,20 @@ describe('planexecutor', () => {
           p.endsWith(SUBMIT_JSON) ? (p.startsWith(END_JSON) ? 'json' : 'unpaired') : 'no closing';
 
       expect(prompts.filter(p => !['done', 'json'].includes(pairOf(p))).map(pairOf)).toEqual([]);
+    });
+  });
+
+  describe('scenarios (also run through MCP by the end-to-end suite)', () => {
+    it.each(SCENARIOS.map(scenario => [scenario.name, scenario] as const))('%s', async (_name, scenario) => {
+      const plan = parseTddabPlan(readFileSync(resolve(WORKSPACE_ROOT, SCENARIO_PLAN_DIR, scenario.plan), 'utf-8'), scenario.plan).plan;
+      if (plan === null) {
+        throw new Error(scenario.plan + ' does not parse');
+      }
+      const uplan = buildUplan(plan.mission, plan.sourceFile, plan.blocks.map(block => ({ block, refFile: plan.sourceFile })));
+
+      const { prompts } = await runInVm(EXECUTOR_SOURCE, createPlanCC(scenario.override), { [UPLAN_PATH]: JSON.stringify(uplan) });
+
+      expect(checkScenario(scenario, prompts)).toBeUndefined();
     });
   });
 });
