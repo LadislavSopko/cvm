@@ -16,6 +16,16 @@ const NOT_ACCEPTED = 'Your previous answer was not accepted';
 const KEYS_PROBLEM = 'these keys are missing or not true/false:';
 const FOCUSED = 'run ONLY the tests you are writing or touching now';
 const BLOCK_SCOPE = 'run the tests of the project(s)/package(s) this block touches';
+const BLOCK_SCOPE_RULE = 'Commands the success criteria name are run as written, the Regression line included; the scope rule applies to tests you choose yourself.';
+const END_DONE = 'This task ends with one submitTask call whose result is the single word done. Text you write in the chat is not the result. ';
+const END_JSON = 'This task ends with one submitTask call whose result is the completed JSON object. Text you write in the chat is not the result. ';
+const SUBMIT_DONE = ' Submit ONLY one word: done.';
+const SUBMIT_JSON = ' Submit ONLY the completed JSON as your submitTask result, never as a chat message.';
+const FINAL_COMMANDS = 'Run once the final commands the PROJECT CONTEXT names under Commands; if it names none, run the full test suite.';
+const HEADER = /^((RED PHASE|GREEN PHASE|GREEN-GATE|VERIFY PHASE|VERIFY|FIX PHASE|FIX|UPDATE MEMORY BANK|COMMIT PHASE|COMMIT|EXECUTE) \[|FINAL REVIEW:)/;
+const ASKS_FOR_TEXT = /\b(respond|before responding|report|output)\b/i;
+const FULL_SUITE = /full (test )?suite/i;
+const JSON_PHASES: PlanPhase[] = ['GREEN-GATE', 'VERIFY'];
 
 interface BlockSpec { id: string; items: string[]; criteria: string[]; isAction?: boolean }
 
@@ -260,11 +270,67 @@ describe('planexecutor', () => {
       prompts.filter(p => phaseOf(p) === 'VERIFY').forEach(p => expect(p).toContain(BLOCK_SCOPE));
     });
 
-    it('should ask for the full test suite only in FINAL REVIEW', async () => {
-      const { prompts } = await run([TDDAB_BLOCK]);
-      const full = prompts.filter(p => p.includes('full test suite'));
+  });
 
-      expect(full.map(phaseOf)).toEqual(['FINAL-REVIEW']);
+  describe('prompt wording', () => {
+    // a TDDAB run that fails once at each gate and a step run that fails once at VERIFY
+    const failingRuns = async (): Promise<string[]> => {
+      const tddab = await run([TDDAB_BLOCK], turn =>
+        answerAt('GREEN-GATE', [1], withFalse(firstKey))(turn) ?? answerAt('VERIFY', [1], withFalse('c2'))(turn));
+      const step = await run([STEP_BLOCK], answerAt('VERIFY', [1], withFalse('c1')));
+      return [...tddab.prompts, ...step.prompts];
+    };
+
+    it('should start every prompt with the done opening, or with the JSON opening for GREEN-GATE and VERIFY', async () => {
+      const prompts = await failingRuns();
+
+      prompts.forEach(p => expect(p.startsWith(JSON_PHASES.includes(phaseOf(p)) ? END_JSON : END_DONE)).toBe(true));
+    });
+
+    it('should put the phase header right after the opening sentence in every prompt, the PROJECT CONTEXT after the header in RED and EXECUTE', async () => {
+      const prompts = await failingRuns();
+      const afterOpening = (p: string) => p.substring((p.startsWith(END_JSON) ? END_JSON : END_DONE).length);
+
+      prompts.forEach(p => expect(afterOpening(p)).toMatch(HEADER));
+      prompts.filter(p => ['RED', 'EXECUTE'].includes(phaseOf(p)))
+        .forEach(p => expect(afterOpening(p).indexOf('PROJECT CONTEXT')).toBeGreaterThan(0));
+    });
+
+    it('should produce no prompt that asks for text', async () => {
+      const prompts = await failingRuns();
+
+      expect(prompts.filter(p => ASKS_FOR_TEXT.test(p))).toEqual([]);
+    });
+
+    it('should carry the PROJECT CONTEXT in FINAL REVIEW and ask to run once the final commands it names, the full test suite when it names none', async () => {
+      const { prompts } = await run([TDDAB_BLOCK]);
+      const final = prompts[prompts.length - 1];
+
+      expect(final).toContain(`PROJECT CONTEXT: ${MISSION}`);
+      expect(final).toContain(FINAL_COMMANDS);
+    });
+
+    it('should keep FINAL REVIEW as the only prompt that matches full (test )?suite', async () => {
+      const prompts = await failingRuns();
+
+      expect(prompts.filter(p => FULL_SUITE.test(p)).map(phaseOf)).toEqual(['FINAL-REVIEW', 'FINAL-REVIEW']);
+    });
+
+    it('should say in the block scope that commands the success criteria name are run as written and that the scope rule applies to tests the model chooses', async () => {
+      const prompts = await failingRuns();
+      const verifies = prompts.filter(p => phaseOf(p) === 'VERIFY');
+
+      expect(verifies).toHaveLength(4);
+      verifies.forEach(p => expect(p).toContain(BLOCK_SCOPE_RULE));
+    });
+
+    it('should pair opening and closing in every prompt', async () => {
+      const prompts = await failingRuns();
+      const pairOf = (p: string) =>
+        p.endsWith(SUBMIT_DONE) ? (p.startsWith(END_DONE) ? 'done' : 'unpaired') :
+          p.endsWith(SUBMIT_JSON) ? (p.startsWith(END_JSON) ? 'json' : 'unpaired') : 'no closing';
+
+      expect(prompts.filter(p => !['done', 'json'].includes(pairOf(p))).map(pairOf)).toEqual([]);
     });
   });
 });

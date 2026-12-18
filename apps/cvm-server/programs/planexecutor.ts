@@ -28,10 +28,12 @@ function main() {
   var sourceFile = data.sourceFile;
   var sourceFiles = data.sourceFiles;
 
+  var endDone = "This task ends with one submitTask call whose result is the single word done. Text you write in the chat is not the result. ";
+  var endJson = "This task ends with one submitTask call whose result is the completed JSON object. Text you write in the chat is not the result. ";
   var submitDone = " Submit ONLY one word: done.";
   var submitJson = " Do all checking in your tool calls. Submit ONLY the completed JSON as your submitTask result, never as a chat message.";
   var scopeFocused = " TEST SCOPE: run ONLY the tests you are writing or touching now (single test file or test-name filter), not the whole suite.";
-  var scopeBlock = " TEST SCOPE: run the tests of the project(s)/package(s) this block touches, not the whole suite; the full suite runs once at FINAL REVIEW.";
+  var scopeBlock = " TEST SCOPE: run the tests of the project(s)/package(s) this block touches, not the whole suite. Commands the success criteria name are run as written, the Regression line included; the scope rule applies to tests you choose yourself.";
   var toolsReminder = " Use Read, Edit, Write, Bash and code navigation tools (LSAI, vs-mcp, xmp4) for file operations, commands and code inspection.";
 
   var planType = data.type;
@@ -98,8 +100,8 @@ function main() {
 
     if (planType === "step") {
 
-      CC(missionCtx + "EXECUTE [" + progress + "] step " + block.id + ": " + block.title + ". " +
-        "CONTEXT: " + block.intro + " " +
+      CC(endDone + "EXECUTE [" + progress + "] step " + block.id + ": " + block.title + ". " +
+        missionCtx + "CONTEXT: " + block.intro + " " +
         "ACTIONS TO PERFORM: " + block.red + " " +
         block.planRef + toolsReminder + scopeFocused + submitDone);
 
@@ -123,7 +125,7 @@ function main() {
       var gatePassed = false;
       while (!gatePassed) {
         gateAttempt = gateAttempt + 1;
-        var gateAnswer = CC("VERIFY [" + progress + "] step " + block.id + ": " + block.title + " " + "(attempt " + gateAttempt + "). " +
+        var gateAnswer = CC(endJson + "VERIFY [" + progress + "] step " + block.id + ": " + block.title + " " + "(attempt " + gateAttempt + "). " +
           (gateProblem !== "" ? "Your previous answer was not accepted: " + gateProblem + ". " : "") +
           "For EACH criterion below, check it against the actual state: run the commands it names and read the code with code navigation tools. " +
           "A criterion you did not check because an earlier one failed is false. " +
@@ -160,7 +162,7 @@ function main() {
           } else {
             gateFix = gateFix + 1;
             console.log("VERIFY failed for " + block.id + ", fix " + gateFix);
-            CC("FIX [" + progress + "] step " + block.id + " (verify fix " + gateFix + "). " +
+            CC(endDone + "FIX [" + progress + "] step " + block.id + " (verify fix " + gateFix + "). " +
               "These items failed: " + gateFailed.join(" | ") + ". " +
               "Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
               block.planRef + toolsReminder + scopeFocused + submitDone);
@@ -171,24 +173,24 @@ function main() {
       }
       console.log("VERIFY passed for " + block.id);
 
-      CC("UPDATE MEMORY BANK [" + progress + "] step " + block.id + ": " + block.title + ". " +
+      CC(endDone + "UPDATE MEMORY BANK [" + progress + "] step " + block.id + ": " + block.title + ". " +
         "Update memory-bank/activeContext.md and memory-bank/progress.md with what was completed in this block." + toolsReminder + submitDone);
 
-      CC("COMMIT [" + progress + "] step " + block.id + ": " + block.title + ". " +
+      CC(endDone + "COMMIT [" + progress + "] step " + block.id + ": " + block.title + ". " +
         "All criteria verified. " +
         "Git add and commit with message: chore: " + block.title + "." + submitDone);
 
     } else {
 
-      CC(missionCtx + "RED PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
-        "CONTEXT: " + block.intro + " " +
+      CC(endDone + "RED PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
+        missionCtx + "CONTEXT: " + block.intro + " " +
         "Write ONLY the failing tests listed below. Do NOT implement any production code yet. " +
         "TESTS TO WRITE: " + block.red + " " +
         block.planRef + toolsReminder + scopeFocused + submitDone);
 
       console.log("RED done for " + block.id);
 
-      CC("GREEN PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
+      CC(endDone + "GREEN PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
         "Implement the minimum code to make all failing tests pass. " +
         "IMPORTANT: Read the plan file for implementation details and reference code: " + block.planRef + " " +
         "CONTEXT: " + block.intro + " " +
@@ -214,7 +216,7 @@ function main() {
       var gatePassed = false;
       while (!gatePassed) {
         gateAttempt = gateAttempt + 1;
-        var gateAnswer = CC("GREEN-GATE [" + progress + "] block " + block.id + " " + "(attempt " + gateAttempt + "). " +
+        var gateAnswer = CC(endJson + "GREEN-GATE [" + progress + "] block " + block.id + " " + "(attempt " + gateAttempt + "). " +
           (gateProblem !== "" ? "Your previous answer was not accepted: " + gateProblem + ". " : "") +
           "For EACH test below: find it in the actual test file(s) and run it. " +
           "REQUIRED TESTS: " + block.red + " " +
@@ -250,7 +252,7 @@ function main() {
           } else {
             gateFix = gateFix + 1;
             console.log("GREEN-GATE failed for " + block.id + ", fix " + gateFix);
-            CC("FIX PHASE [" + progress + "] block " + block.id + " (green-gate fix " + gateFix + "). " +
+            CC(endDone + "FIX PHASE [" + progress + "] block " + block.id + " (green-gate fix " + gateFix + "). " +
               "These items failed: " + gateFailed.join(" | ") + ". " +
               "Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
               block.planRef + toolsReminder + scopeFocused + submitDone);
@@ -279,7 +281,7 @@ function main() {
       var gatePassed = false;
       while (!gatePassed) {
         gateAttempt = gateAttempt + 1;
-        var gateAnswer = CC("VERIFY PHASE [" + progress + "] block " + block.id + ": " + block.title + " " + "(attempt " + gateAttempt + "). " +
+        var gateAnswer = CC(endJson + "VERIFY PHASE [" + progress + "] block " + block.id + ": " + block.title + " " + "(attempt " + gateAttempt + "). " +
           (gateProblem !== "" ? "Your previous answer was not accepted: " + gateProblem + ". " : "") +
           "For EACH criterion below, check it against the actual state: run the commands it names and read the code with code navigation tools. " +
           "A criterion you did not check because an earlier one failed is false. " +
@@ -316,7 +318,7 @@ function main() {
           } else {
             gateFix = gateFix + 1;
             console.log("VERIFY failed for " + block.id + ", fix " + gateFix);
-            CC("FIX PHASE [" + progress + "] block " + block.id + " (verify fix " + gateFix + "). " +
+            CC(endDone + "FIX PHASE [" + progress + "] block " + block.id + " (verify fix " + gateFix + "). " +
               "These items failed: " + gateFailed.join(" | ") + ". " +
               "Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
               block.planRef + toolsReminder + scopeFocused + submitDone);
@@ -327,10 +329,10 @@ function main() {
       }
       console.log("VERIFY passed for " + block.id);
 
-      CC("UPDATE MEMORY BANK [" + progress + "] block " + block.id + ": " + block.title + ". " +
+      CC(endDone + "UPDATE MEMORY BANK [" + progress + "] block " + block.id + ": " + block.title + ". " +
         "Update memory-bank/activeContext.md and memory-bank/progress.md with what was completed in this block." + toolsReminder + submitDone);
 
-      CC("COMMIT PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
+      CC(endDone + "COMMIT PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
         "All tests pass and all criteria verified. " +
         "Git add and commit with message: feat: " + block.title + "." + submitDone);
 
@@ -347,9 +349,8 @@ function main() {
   console.log("=== ALL " + completedBlocks.length + " BLOCKS COMPLETED ===");
   console.log("Completed: " + JSON.stringify(completedBlocks));
 
-  CC("FINAL REVIEW: All " + completedBlocks.length + " blocks are done. " +
-    "Run a final full test suite to confirm no regressions. " +
-    "Report the final status." + toolsReminder + submitDone);
+  CC(endDone + "FINAL REVIEW: All " + completedBlocks.length + " blocks are done. " + missionCtx +
+    "Run once the final commands the PROJECT CONTEXT names under Commands; if it names none, run the full test suite. Fix what fails." + toolsReminder + submitDone);
 
   console.log("TDDAB execution complete.");
 }
