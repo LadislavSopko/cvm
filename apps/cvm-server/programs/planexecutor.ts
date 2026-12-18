@@ -1,6 +1,8 @@
-/// <reference no-default-lib="true"/>
 declare function CC(prompt: string): string;
-declare var fs: any;
+declare var fs: { readFile(path: string): string | null; writeFile(path: string, content: string): boolean };
+declare var console: { log(message: string): void };
+interface UplanBlock { id: string; title: string; intro: string; red: string; redItems: string[]; redKeys: string[]; success: string; successItems: string[]; planRef: string; }
+interface Uplan { type?: 'tddab' | 'step' | null; mission: string; sourceFile: string; sourceFiles?: string[]; blocks: UplanBlock[]; }
 
 function main() {
   var raw = fs.readFile(".cvm/uplan.json");
@@ -8,7 +10,7 @@ function main() {
     console.log("ERROR: Cannot read .cvm/uplan.json — run parsePlan first");
     return;
   }
-  var data = JSON.parse(raw);
+  var data: Uplan = JSON.parse(raw);
   var mission = data.mission;
   var blocks = data.blocks;
   var sourceFile = data.sourceFile;

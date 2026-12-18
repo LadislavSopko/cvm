@@ -20,6 +20,7 @@
 @order::06←03+04+05;07←06;08←05+06+07
 !gateRedToday::shellcheck×4{block 08 removes};ast-grep TODO×5✓removed by block 01
 >block01✓::binary-expression.ts=BINARY_OPCODES table+refuse before operands(assignment msg|Unsupported operator: <tok>);unary: ++/-- on non-identifier→"++ and -- need a variable",other prefix→Unsupported operator
+>block05✓::packages/mcp-server/src/lib/testing/{plan-cc.ts=phaseOf+templateOf+createPlanCC(override);plan-run.ts=runInVm(source,cc,files?)→{prompts,output,files}(real VMManager+FileStorageAdapter in mkdtemp,in-memory FileSystemService,500-prompt limit)+typeCheckProgram(path)("line N: msg",strict,lib es2022,types [])};planexecutor.ts head typed{fs/console declared,UplanBlock+Uplan interfaces,data: Uplan},strict-clean
 >block04✓::packages/mcp-server/src/lib/uplan.ts=buildUplan(mission,sourceFile,{block,refFile}[],sourceFiles?)+toUplanBlock+toRedKey+findDuplicateRedKey+deducePlanType{exported from index.ts};blocks gain redItems+successItems;multi-file blocks no longer carry isAction(executor reads data.type)
 >block03✓::&&/|| short-circuit{<a> STORE tmp LOAD tmp JUMP_IF_FALSE|TRUE L1 <b> JUMP L2 L1:LOAD tmp L2:};AND/OR opcodes+handlers kept for stored bytecode;e2e 64/64
 >block02✓::variable-statement.ts loops every declarator{as for-statement.ts}
