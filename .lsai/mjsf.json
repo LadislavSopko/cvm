@@ -1,9 +1,9 @@
 {
   "schema": "lsai.mjsf/1",
-  "generatedAt": "2026-06-29T06:09:18Z",
+  "generatedAt": "2026-12-18T20:23:55Z",
   "generatedBy": {
     "tool": "lsai-analyzer",
-    "version": "1.0.197"
+    "version": "1.0.225"
   },
   "workspace": {
     "root": "/home/laco/cvm",
@@ -38,6 +38,20 @@
         "--stdio"
       ]
     },
+    "sourcekit-lsp": {
+      "version": "",
+      "path": "/home/laco/.local/bin/sourcekit-lsp",
+      "args": [
+        "--bypass-workspace-trust"
+      ]
+    },
+    "kotlin-lsp": {
+      "version": "",
+      "path": "/home/laco/.lsai/servers/kotlin-lsp/bin/intellij-server",
+      "args": [
+        "--stdio"
+      ]
+    },
     "rust-analyzer": {
       "version": "",
       "path": "/home/laco/.cargo/bin/rust-analyzer",
@@ -48,6 +62,13 @@
       "path": "/home/laco/.lsai/servers/gopls/bin/gopls",
       "args": [
         "serve"
+      ]
+    },
+    "gdshrapt-lsp": {
+      "version": "",
+      "path": "/home/laco/.lsai/servers/gdshrapt/gdshrapt-lsp",
+      "args": [
+        "--stdio"
       ]
     }
   },
