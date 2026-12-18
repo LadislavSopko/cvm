@@ -1,7 +1,11 @@
 §MBEL:5.0
 
 [STATUS]
-@state::IDLE
+@state::PLAN
+@feature::10-submit-wording
+@branch::feature/10-submit-wording
+@plan::tasks/10-submit-wording/plan.md{tddab;8 blocks;reviewed;¬started}
+@issue::#14{planexecutor wording→gates JSON+GREEN-GATE+3 compiler fixes+test plant}
 @lastClosed::09-mcp-sdk-v2{j-close 2026-10-11;merged→main 64966fe;pushed;history.md §2026-10-11}
 
 [RELEASED]
