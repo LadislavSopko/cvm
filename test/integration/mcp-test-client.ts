@@ -5,9 +5,31 @@
 
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { readFileSync, mkdirSync, existsSync } from 'fs';
+import { readFileSync, rmSync } from 'fs';
 import { join } from 'path';
-import { parseClientArgs, decideOutcome, defaultSandboxPath, Outcome } from '../../packages/integration/src/e2e-outcome.js';
+import { parseClientArgs, decideOutcome, defaultSandboxPath, ClientArgs, Outcome } from '../../packages/integration/src/e2e-outcome.js';
+import { createPlanCC } from '../../packages/mcp-server/src/lib/testing/plan-cc.js';
+
+const PROGRESS_PATH = '.cvm/uplan-progress.json';
+
+type NextAnswer = (taskText: string) => string;
+
+// the text of the first content item of a tool result
+const firstText = (content: unknown): string => {
+  const first: unknown = Array.isArray(content) ? content[0] : undefined;
+  return typeof first === 'object' && first !== null && 'text' in first && typeof first.text === 'string' ? first.text : '';
+};
+
+// the answers of a plain program: the next of the fixed list
+const answersFromList = (responses: string[]): NextAnswer => {
+  let responseIndex = 0;
+  return () => {
+    if (responseIndex >= responses.length) {
+      throw new Error('No more responses available for CC prompt');
+    }
+    return responses[responseIndex++];
+  };
+};
 
 class CVMMcpTestClient {
   private client: Client;
@@ -37,21 +59,39 @@ class CVMMcpTestClient {
     console.log(`✓ Connected to CVM server\n✓ Protocol era: ${this.client.getProtocolEra()} (${this.client.getNegotiatedProtocolVersion()})\n`);
   }
 
-  async runTest(programPath: string, responses: string[], expectError?: string): Promise<Outcome> {
+  private async textOf(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
+    const result = await this.client.callTool({ name, arguments: args });
+    const text = firstText(result.content);
+    return { text, isError: result.isError === true || text.startsWith('Error:') };
+  }
+
+  async runTest({ programPath, responses, expectError, planPath }: ClientArgs): Promise<Outcome> {
     console.log('=== CVM MCP Test Client ===\n');
 
     try {
-      // Load program
-      const source = readFileSync(programPath, 'utf-8');
       const programId = 'test-' + Date.now();
-      
-      console.log(`Loading program: ${programPath}`);
-      const loadResult = await this.client.callTool({
-        name: 'load',
-        arguments: { programId, source }
-      });
-      const loadText = (loadResult.content as any)[0].text as string;
-      if (loadResult.isError || loadText.startsWith('Error:')) {
+      let nextAnswer: NextAnswer;
+      let load: { text: string; isError: boolean };
+
+      if (planPath !== undefined) {
+        // plan mode: the real planexecutor on the plan, answered as a model would
+        rmSync(PROGRESS_PATH, { force: true });
+        console.log(`Parsing plan: ${planPath}`);
+        const parsed = await this.textOf('parsePlan', { filePath: planPath });
+        if (parsed.isError) {
+          console.error('✗ Plan rejected:', parsed.text);
+          return decideOutcome({ planError: parsed.text, finalText: '', outputFound: false, expectError });
+        }
+        console.log('✓ Plan parsed:', parsed.text);
+        load = await this.textOf('loadFile', { programId, filePath: '@planexecutor' });
+        nextAnswer = createPlanCC();
+      } else {
+        console.log(`Loading program: ${programPath}`);
+        load = await this.textOf('load', { programId, source: readFileSync(programPath ?? '', 'utf-8') });
+        nextAnswer = answersFromList(responses);
+      }
+      const loadText = load.text;
+      if (load.isError) {
         console.error('✗ Program load failed:', loadText);
         return decideOutcome({ loadError: loadText, finalText: '', outputFound: false, expectError });
       }
@@ -65,7 +105,7 @@ class CVMMcpTestClient {
         name: 'start',
         arguments: { programId, executionId }
       });
-      const startText = (startResult.content as any)[0].text as string;
+      const startText = firstText(startResult.content);
       if (startResult.isError || startText.startsWith('Error:')) {
         console.error('✗ Execution start failed:', startText);
         return decideOutcome({ startError: startText, finalText: '', outputFound: false, expectError });
@@ -74,7 +114,6 @@ class CVMMcpTestClient {
       console.log();
 
       // Process CC calls
-      let responseIndex = 0;
       let done = false;
       let finalText = '';
 
@@ -84,7 +123,7 @@ class CVMMcpTestClient {
           arguments: { executionId }
         });
         
-        const taskText = (taskResult.content as any)[0].text;
+        const taskText = firstText(taskResult.content);
 
         if (taskText === 'Execution completed' || taskText.startsWith('Execution completed with result:')) {
           console.log('✓ Execution completed successfully!\n');
@@ -98,18 +137,21 @@ class CVMMcpTestClient {
           // Must be a CC prompt
           console.log(`CC Prompt: "${taskText}"`);
           
-          if (responseIndex >= responses.length) {
-            throw new Error('No more responses available for CC prompt');
+          let response: string;
+          try {
+            response = nextAnswer(taskText);
+          } catch (err) {
+            const taskError = err instanceof Error ? err.message : String(err);
+            console.error('✗ Task error:', taskError);
+            return decideOutcome({ taskError, finalText: taskText, outputFound: false, expectError });
           }
-
-          const response = responses[responseIndex++];
           console.log(`Responding: "${response}"`);
           
           const submitResult = await this.client.callTool({
             name: 'submitTask',
             arguments: { executionId, result: response }
           });
-          console.log('✓ Response submitted:', (submitResult.content as any)[0].text);
+          console.log('✓ Response submitted:', firstText(submitResult.content));
           console.log();
         }
       }
@@ -149,18 +191,19 @@ class CVMMcpTestClient {
 // Run test if called directly
 const args = process.argv.slice(2);
 
-if (args.length < 1) {
+const clientArgs = parseClientArgs(args);
+
+if (clientArgs.programPath === undefined && clientArgs.planPath === undefined) {
   console.error('Usage: mcp-test-client.ts <program.ts> [response1] [response2] ...');
+  console.error('       mcp-test-client.ts --plan=<plan.md>');
   console.error('Example: mcp-test-client.ts test.ts "Alice" "25"');
   process.exit(1);
 }
 
-const { programPath, responses, expectError } = parseClientArgs(args);
-
 const client = new CVMMcpTestClient();
 
 client.connect()
-  .then(() => client.runTest(programPath, responses, expectError))
+  .then(() => client.runTest(clientArgs))
   .then((outcome) => {
     console.log(`${outcome.exitCode === 0 ? '✓' : '✗'} Outcome: ${outcome.reason}`);
     process.exit(outcome.exitCode);

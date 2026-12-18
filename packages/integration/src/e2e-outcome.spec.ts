@@ -57,6 +57,32 @@ describe('e2e client outcome', () => {
     expect(o.reason).toBe('completed');
   });
 
+  it('should return planPath from parseClientArgs for --plan=, with programPath undefined and responses empty', () => {
+    expect(parseClientArgs(['--plan=tddab/sample-plan.md'])).toEqual({
+      programPath: undefined,
+      responses: [],
+      expectError: undefined,
+      planPath: 'tddab/sample-plan.md'
+    });
+  });
+
+  it.each([
+    [['--plan=p.md', '--expect-error=Boom']],
+    [['--expect-error=Boom', '--plan=p.md']],
+  ])('should read --plan= and --expect-error= together in either order: %j', (argv) => {
+    expect(parseClientArgs(argv)).toEqual({ programPath: undefined, responses: [], expectError: 'Boom', planPath: 'p.md' });
+  });
+
+  it('should return from decideOutcome exit code 1 with the reason "plan rejected: <text>" when the input carries a planError', () => {
+    const o = decideOutcome({ planError: 'line 3: Block "01" missing <intro> tag', finalText: '', outputFound: false });
+    expect(o).toEqual({ exitCode: 1, reason: 'plan rejected: line 3: Block "01" missing <intro> tag' });
+  });
+
+  it('should return from decideOutcome exit code 1 with the reason "task error: <text>" when the input carries a taskError', () => {
+    const o = decideOutcome({ taskError: 'No phase marker in the prompt: hello', finalText: '', outputFound: false });
+    expect(o).toEqual({ exitCode: 1, reason: 'task error: No phase marker in the prompt: hello' });
+  });
+
   it('defaultSandboxPath resolves the given working directory', () => {
     expect(defaultSandboxPath('test/integration')).toBe(resolve('test/integration'));
     expect(defaultSandboxPath('/tmp/x/../y')).toBe('/tmp/y');

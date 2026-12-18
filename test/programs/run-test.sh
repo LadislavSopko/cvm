@@ -68,7 +68,8 @@ fi
 cd test/integration
 
 # Set CVM environment variables (after cd so pwd is correct)
-export CVM_SANDBOX_PATHS="$(pwd)"  # Absolute path to test/integration
+CVM_SANDBOX_PATHS="$(pwd)"  # Absolute path to test/integration
+export CVM_SANDBOX_PATHS
 export CVM_LOG_LEVEL="trace"  # Set to trace for maximum debugging
 export CVM_LOG_FILE=".cvm/cvm-debug.log"  # Relative to current directory
 export CVM_STORAGE="file"
