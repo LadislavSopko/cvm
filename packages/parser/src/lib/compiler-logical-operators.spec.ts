@@ -1,8 +1,34 @@
 import { describe, it, expect } from 'vitest';
 import { compile } from './compiler.js';
-import { OpCode } from './bytecode.js';
+import { OpCode, type Instruction } from './bytecode.js';
+
+// && and || short-circuit: the right operand sits after a conditional jump, no AND / OR opcode
+const indexOf = (bytecode: Instruction[], op: OpCode): number => bytecode.findIndex(inst => inst.op === op);
+const count = (bytecode: Instruction[], op: OpCode): number => bytecode.filter(inst => inst.op === op).length;
 
 describe('Compiler - Logical Operators', () => {
+  describe('short-circuit shape', () => {
+    it('should compile `a && b` without `OpCode.AND`, with a `JUMP_IF_FALSE` whose target is inside the bytecode', () => {
+      const { bytecode } = compile('function main() {\n  var a = true;\n  var b = false;\n  var r = a && b;\n}');
+
+      const jump = indexOf(bytecode, OpCode.JUMP_IF_FALSE);
+      expect(count(bytecode, OpCode.AND)).toBe(0);
+      expect(jump).toBeGreaterThanOrEqual(0);
+      expect(bytecode[jump].arg).toBeGreaterThan(jump);
+      expect(bytecode[jump].arg).toBeLessThanOrEqual(bytecode.length);
+    });
+
+    it('should compile `a || b` without `OpCode.OR`, with a `JUMP_IF_TRUE` whose target is inside the bytecode', () => {
+      const { bytecode } = compile('function main() {\n  var a = true;\n  var b = false;\n  var r = a || b;\n}');
+
+      const jump = indexOf(bytecode, OpCode.JUMP_IF_TRUE);
+      expect(count(bytecode, OpCode.OR)).toBe(0);
+      expect(jump).toBeGreaterThanOrEqual(0);
+      expect(bytecode[jump].arg).toBeGreaterThan(jump);
+      expect(bytecode[jump].arg).toBeLessThanOrEqual(bytecode.length);
+    });
+  });
+
   describe('AND (&&) operator', () => {
     it('should compile simple AND expression', () => {
       const source = `
@@ -20,7 +46,8 @@ describe('Compiler - Logical Operators', () => {
       const bytecode = result.bytecode;
       expect(bytecode).toContainEqual({ op: OpCode.PUSH, arg: true });
       expect(bytecode).toContainEqual({ op: OpCode.PUSH, arg: false });
-      expect(bytecode).toContainEqual({ op: OpCode.AND });
+      expect(count(bytecode, OpCode.AND)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_FALSE)).toBe(1);
       expect(bytecode).toContainEqual({ op: OpCode.STORE, arg: 'result' });
     });
 
@@ -42,7 +69,8 @@ describe('Compiler - Logical Operators', () => {
       const bytecode = result.bytecode;
       expect(bytecode).toContainEqual({ op: OpCode.LOAD, arg: 'a' });
       expect(bytecode).toContainEqual({ op: OpCode.LOAD, arg: 'b' });
-      expect(bytecode).toContainEqual({ op: OpCode.AND });
+      expect(count(bytecode, OpCode.AND)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_FALSE)).toBe(1);
     });
 
     it('should compile chained AND expressions', () => {
@@ -60,8 +88,8 @@ describe('Compiler - Logical Operators', () => {
       
       const bytecode = result.bytecode;
       // Should compile as (true && false) && true
-      const andOps = bytecode.filter(inst => inst.op === OpCode.AND);
-      expect(andOps).toHaveLength(2);
+      expect(count(bytecode, OpCode.AND)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_FALSE)).toBe(2);
     });
 
     it('should compile AND in if condition', () => {
@@ -80,8 +108,9 @@ describe('Compiler - Logical Operators', () => {
       expect(result.errors).toHaveLength(0);
       
       const bytecode = result.bytecode;
-      expect(bytecode).toContainEqual({ op: OpCode.AND });
-      expect(bytecode.some(inst => inst.op === OpCode.JUMP_IF_FALSE)).toBe(true);
+      // one jump for the && and one for the if
+      expect(count(bytecode, OpCode.AND)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_FALSE)).toBe(2);
     });
   });
 
@@ -102,7 +131,8 @@ describe('Compiler - Logical Operators', () => {
       const bytecode = result.bytecode;
       expect(bytecode).toContainEqual({ op: OpCode.PUSH, arg: true });
       expect(bytecode).toContainEqual({ op: OpCode.PUSH, arg: false });
-      expect(bytecode).toContainEqual({ op: OpCode.OR });
+      expect(count(bytecode, OpCode.OR)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_TRUE)).toBe(1);
       expect(bytecode).toContainEqual({ op: OpCode.STORE, arg: 'result' });
     });
 
@@ -122,7 +152,8 @@ describe('Compiler - Logical Operators', () => {
       const bytecode = result.bytecode;
       expect(bytecode).toContainEqual({ op: OpCode.GT });
       expect(bytecode).toContainEqual({ op: OpCode.LT });
-      expect(bytecode).toContainEqual({ op: OpCode.OR });
+      expect(count(bytecode, OpCode.OR)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_TRUE)).toBe(1);
     });
 
     it('should compile mixed AND/OR expressions', () => {
@@ -139,9 +170,12 @@ describe('Compiler - Logical Operators', () => {
       expect(result.errors).toHaveLength(0);
       
       const bytecode = result.bytecode;
-      // AND has higher precedence than OR
-      expect(bytecode).toContainEqual({ op: OpCode.AND });
-      expect(bytecode).toContainEqual({ op: OpCode.OR });
+      // AND has higher precedence than OR: (true && false) is the left operand of ||
+      const andJump = indexOf(bytecode, OpCode.JUMP_IF_FALSE);
+      const orJump = indexOf(bytecode, OpCode.JUMP_IF_TRUE);
+      expect(count(bytecode, OpCode.AND) + count(bytecode, OpCode.OR)).toBe(0);
+      expect(andJump).toBeGreaterThanOrEqual(0);
+      expect(andJump).toBeLessThan(orJump);
     });
   });
 
@@ -216,7 +250,8 @@ describe('Compiler - Logical Operators', () => {
       expect(result.errors).toHaveLength(0);
       
       const bytecode = result.bytecode;
-      expect(bytecode).toContainEqual({ op: OpCode.AND });
+      expect(count(bytecode, OpCode.AND)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_FALSE)).toBe(1);
       expect(bytecode).toContainEqual({ op: OpCode.NOT });
     });
   });
@@ -235,11 +270,13 @@ describe('Compiler - Logical Operators', () => {
       expect(result.success).toBe(true);
       expect(result.errors).toHaveLength(0);
       
-      // Should evaluate (false && true) first, then OR with true
+      // (false && true) is the right operand of ||: its jump sits between the || jump and its target
       const bytecode = result.bytecode;
-      const andIndex = bytecode.findIndex(inst => inst.op === OpCode.AND);
-      const orIndex = bytecode.findIndex(inst => inst.op === OpCode.OR);
-      expect(andIndex).toBeLessThan(orIndex);
+      const orJump = indexOf(bytecode, OpCode.JUMP_IF_TRUE);
+      const andJump = indexOf(bytecode, OpCode.JUMP_IF_FALSE);
+      expect(orJump).toBeGreaterThanOrEqual(0);
+      expect(andJump).toBeGreaterThan(orJump);
+      expect(andJump).toBeLessThan(bytecode[orJump].arg);
     });
 
     it('should compile logical operators with comparisons', () => {
@@ -260,9 +297,10 @@ describe('Compiler - Logical Operators', () => {
       const bytecode = result.bytecode;
       expect(bytecode).toContainEqual({ op: OpCode.GT });
       expect(bytecode).toContainEqual({ op: OpCode.LT });
-      expect(bytecode).toContainEqual({ op: OpCode.AND });
       expect(bytecode).toContainEqual({ op: OpCode.EQ });
-      expect(bytecode).toContainEqual({ op: OpCode.OR });
+      expect(count(bytecode, OpCode.AND) + count(bytecode, OpCode.OR)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_FALSE)).toBe(1);
+      expect(count(bytecode, OpCode.JUMP_IF_TRUE)).toBe(1);
     });
 
     it('should compile NOT with other operators', () => {
@@ -278,14 +316,16 @@ describe('Compiler - Logical Operators', () => {
       expect(result.success).toBe(true);
       expect(result.errors).toHaveLength(0);
       
-      // NOT has highest precedence, then AND, then OR
+      // NOT has highest precedence, then AND, then OR: (!true) || (false && true)
       const bytecode = result.bytecode;
-      const notIndex = bytecode.findIndex(inst => inst.op === OpCode.NOT);
-      const andIndex = bytecode.findIndex(inst => inst.op === OpCode.AND);
-      const orIndex = bytecode.findIndex(inst => inst.op === OpCode.OR);
-      
-      expect(notIndex).toBeLessThan(andIndex);
-      expect(andIndex).toBeLessThan(orIndex);
+      const notIndex = indexOf(bytecode, OpCode.NOT);
+      const orJump = indexOf(bytecode, OpCode.JUMP_IF_TRUE);
+      const andJump = indexOf(bytecode, OpCode.JUMP_IF_FALSE);
+
+      expect(notIndex).toBeGreaterThanOrEqual(0);
+      expect(notIndex).toBeLessThan(orJump);
+      expect(andJump).toBeGreaterThan(orJump);
+      expect(andJump).toBeLessThan(bytecode[orJump].arg);
     });
   });
 
@@ -309,8 +349,9 @@ describe('Compiler - Logical Operators', () => {
       const bytecode = result.bytecode;
       expect(bytecode).toContainEqual({ op: OpCode.LT });
       expect(bytecode).toContainEqual({ op: OpCode.NEQ });
-      expect(bytecode).toContainEqual({ op: OpCode.AND });
-      expect(bytecode.some(inst => inst.op === OpCode.JUMP_IF_FALSE)).toBe(true);
+      // one jump for the && and one for the loop
+      expect(count(bytecode, OpCode.AND)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_FALSE)).toBe(2);
     });
 
     it('should compile nested if with logical operators', () => {
@@ -331,7 +372,8 @@ describe('Compiler - Logical Operators', () => {
       expect(result.errors).toHaveLength(0);
       
       const bytecode = result.bytecode;
-      expect(bytecode).toContainEqual({ op: OpCode.OR });
+      expect(count(bytecode, OpCode.OR)).toBe(0);
+      expect(count(bytecode, OpCode.JUMP_IF_TRUE)).toBe(1);
       expect(bytecode).toContainEqual({ op: OpCode.NOT });
       const jumpIfFalseOps = bytecode.filter(inst => inst.op === OpCode.JUMP_IF_FALSE);
       expect(jumpIfFalseOps.length).toBeGreaterThanOrEqual(2);
