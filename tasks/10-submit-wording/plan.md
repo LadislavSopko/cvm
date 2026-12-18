@@ -45,9 +45,9 @@ all taken with the owner:
   gate again. No model writes `passed` or `failed`;
 - GREEN-GATE has one key per test of the block (`redKeys`); `true` = the test exists and passes.
   VERIFY has the keys `c1`, `c2`, … one per success criterion, listed numbered in the prompt;
-- the verification is in layers: the program type-checked as regular TypeScript and run in Node on a
-  CVM platform; the same scenarios in the real VM with equal transcripts; one automated run through
-  MCP in `test/programs/run-all-tests.sh`;
+- the verification is in layers: the program type-checked as regular TypeScript, with the content of
+  `uplan.json` typed; its scenarios run in the real VM; one automated run through MCP in
+  `test/programs/run-all-tests.sh`. The program is NOT run in Node: the real VM is the proof;
 - the compiler refuses what it does not handle, compiles every declarator and short-circuits `&&` / `||`,
   because the program is written in that language.
 
@@ -71,7 +71,7 @@ this work, where it first touches those files; until then they are the only find
 | Split the success of a block into items | `packages/mcp-server/src/lib/tddab-parser.ts`: `parseTddabPlan` → `TddabBlock.success: string[]` — EXISTS (inventory) | `uplan.ts` |
 | Build the content of `uplan.json` from a parsed plan | `packages/mcp-server/src/lib/uplan.ts`: `buildUplan`, `toUplanBlock`, `toRedKey`, `findDuplicateRedKey`, `deducePlanType` — NEW (moved out of `mcp-server.ts`) | `mcp-server.ts` (`parsePlan`), `planexecutor.spec.ts`, `tddab-e2e.spec.ts` |
 | Run a CVM program in the real VM | `@cvm/vm`: `VMManager` (`loadProgram`, `startExecution`, `getNext`, `reportCCResult`, `getExecutionOutput`) + `@cvm/storage`: `FileStorageAdapter` — EXISTS (inventory) | `testing/plan-run.ts` |
-| Run a CVM program against a test CC and collect its prompts | `packages/mcp-server/src/lib/testing/plan-run.ts`: `runInNode`, `runInVm`, `typeCheckProgram` — NEW | `planexecutor.spec.ts`, `tddab-e2e.spec.ts` |
+| Run a CVM program in the VM against a test CC and collect its prompts; type-check a program | `packages/mcp-server/src/lib/testing/plan-run.ts`: `runInVm`, `typeCheckProgram` — NEW | `planexecutor.spec.ts`, `tddab-e2e.spec.ts` |
 | Answer a prompt of the planexecutor as a model would | `packages/mcp-server/src/lib/testing/plan-cc.ts`: `createPlanCC`, `phaseOf`, `templateOf` — NEW | `planexecutor.spec.ts`, `tddab-e2e.spec.ts`, `test/integration/mcp-test-client.ts` |
 | Drive the built server over MCP stdio | `test/integration/mcp-test-client.ts` + `packages/integration/src/e2e-outcome.ts`: `parseClientArgs`, `decideOutcome` — EXISTS (inventory) | `test/programs/run-all-tests.sh` |
 
@@ -84,15 +84,15 @@ this work, where it first touches those files; until then they are the only find
   line-for-line equal.
 - A capability is implemented once (principles 2.1): nothing in the Shared Capabilities table is
   written a second time; a test never rebuilds a uplan or a red key by hand.
-- The base is generic (principles 3.2): `runInNode` / `runInVm` take any program source, not only the
-  planexecutor.
+- The base is generic (principles 3.2): `runInVm` and `typeCheckProgram` take any CVM program, not
+  only the planexecutor.
 - SRP: `uplan.ts` changes when the format of `uplan.json` changes; `plan-cc.ts` when the prompt format
   changes; `plan-run.ts` when the way to run a program changes; `mcp-server.ts` keeps only the tools.
-- OCP: a new phase is one more entry in the phase markers of `plan-cc.ts`; the runners are not edited.
-- LSP: the in-memory file system of the runners keeps the promises of `FileSystemService` (`null` for
+- OCP: a new phase is one more entry in the phase markers of `plan-cc.ts`; the runner is not edited.
+- LSP: the in-memory file system of the runner keeps the promises of `FileSystemService` (`null` for
   a missing file, `true` after a write).
-- ISP: the test CC is `(prompt: string) => string`; the runners ask nothing more of it.
-- DIP: the runners receive the CC and the files; the program depends only on the CVM platform (`CC`,
+- ISP: the test CC is `(prompt: string) => string`; the runner asks nothing more of it.
+- DIP: the runner receives the CC and the files; the program depends only on the CVM platform (`CC`,
   `fs`, `console`, `JSON`).
 
 ## Code rules
@@ -291,7 +291,7 @@ If a test or a criterion fails, the cause is found with Protocol D — `${CLAUDE
 <success>
 - [ ] `&&` and `||` short-circuit; the compiler emits no `OpCode.AND` and no `OpCode.OR`; their handlers are still in `packages/vm/src/lib/handlers/logical.ts`
 - [ ] The values and the truth tables the logical operators had are unchanged: `packages/vm/src/lib/vm-logical-operators-integration.spec.ts` and `packages/vm/src/lib/vm-logical-operators.spec.ts` pass without an edit
-- [ ] The CVM programs of the end-to-end suite behave as before: `npx nx run-many --target=build --all && bash test/programs/run-all-tests.sh` → exit 0 (this block changes the language those programs are written in; it is the run at their level)
+- [ ] The CVM programs of the end-to-end suite behave as before: `npx nx run-many --target=build --all && bash test/programs/run-all-tests.sh` → exit 0 (this block changes the language every one of those programs is written in, so the whole suite runs here: the owner's decision of 2026-12-18, the suite is short)
 - [ ] Gate: `npx nx run-many --target=typecheck --all --skip-nx-cache && npx nx run-many --target=lint --all` · `ast-grep scan --globs '!externals/**' --globs '!**/src/api/**'` → exit 0
 - [ ] Block tests: `npx nx test @cvm/parser --skip-nx-cache -- --bail=1 && npx nx test @cvm/vm --skip-nx-cache -- --bail=1` → all pass
 - [ ] Regression: `npx nx run-many --target=test --all --nxBail --skip-nx-cache -- --bail=1` → all pass
@@ -354,7 +354,8 @@ export function findDuplicateRedKey(redTests: string[]): string | undefined;   /
 export function deducePlanType(blocks: { isAction: boolean }[]): 'tddab' | 'step';   // moved, unchanged
 export function toUplanBlock(block: TddabBlock, refFile: string): UplanBlock;
 export function buildUplan(mission: string, sourceFile: string, blocks: { block: TddabBlock; refFile: string }[], sourceFiles?: string[]): Uplan;
-// buildUplan(plan) for a single file: blocks = plan.blocks.map(block => ({ block, refFile: plan.sourceFile }))
+// one form only, no overload. A single-file caller writes:
+//   buildUplan(plan.mission, plan.sourceFile, plan.blocks.map(block => ({ block, refFile: plan.sourceFile })))
 ```
 `mcp-server.ts`: both branches of `parsePlan` build `uplanData` with `buildUplan`; the three moved
 functions and the inline object literals are deleted there; the duplicate-test check and the
@@ -374,22 +375,24 @@ If a test or a criterion fails, the cause is found with Protocol D — `${CLAUDE
 </block>
 
 <block id="05-program-test-harness">
-## TDDAB-5: Run a CVM program in Node and in the VM against a test CC
+## TDDAB-5: Run a CVM program in the VM against a test CC and type-check it
 
 <intro>
 Capability: run a CVM program against scripted answers and collect what it asks. The inventory found
 it written four times and only for the VM — `runVerdict`, `runBlock`, `stepPrompts` and inline loops
 over `vm.getNext` / `vm.reportCCResult` in `packages/mcp-server/src/lib/planexecutor.spec.ts`, and in
 `packages/mcp-server/src/lib/tddab-e2e.spec.ts` — with the answers chosen by searching words in the
-prompt. Nothing runs a program as plain TypeScript, and `apps/cvm-server/programs/planexecutor.ts`
-is in no tsconfig: it starts with `/// <reference no-default-lib="true"/>`, `declare function
-CC(prompt: string): string;` and `declare var fs: any;`, so no tool checks its types.
+prompt. `apps/cvm-server/programs/planexecutor.ts` is in no tsconfig: it starts with
+`/// <reference no-default-lib="true"/>`, `declare function CC(prompt: string): string;` and
+`declare var fs: any;`, and it reads `uplan.json` with `var data = JSON.parse(raw);`, so no tool
+checks its types and a misspelt field is `undefined` in silence.
 This block writes the harness once, in `packages/mcp-server/src/lib/testing/` (test support beside
-the existing `packages/mcp-server/src/lib/test-transport.ts`), and makes the program type-check. It
-does NOT change what the program does: only its first three lines (the reference line removed, the
-declarations typed) and whatever type annotation the strict check asks for inside `main()`. The
+the existing `packages/mcp-server/src/lib/test-transport.ts`), and makes the program type-check, the
+content of `uplan.json` included. It does NOT change what the program does: only its head (the
+reference line removed, the declarations typed, the two interfaces of `uplan.json` added), the
+annotation of `data`, and whatever type annotation the strict check asks for inside `main()`. The
 existing specs keep their own loops until blocks 06 and 07 rewrite them.
-The harness is generic: it runs any CVM program source. The phase markers of `plan-cc.ts` are the
+The harness is generic: it runs any CVM program source, in the real VM only. The phase markers of `plan-cc.ts` are the
 headers the planexecutor writes today and keeps: `RED PHASE [`, `GREEN PHASE [`, `VERIFY PHASE [`,
 `VERIFY [`, `FIX PHASE [`, `FIX [`, `UPDATE MEMORY BANK [`, `COMMIT PHASE [`, `COMMIT [`, `EXECUTE [`,
 `FINAL REVIEW:`, plus `GREEN-GATE [`, which block 06 introduces.
@@ -405,13 +408,14 @@ Focused run: `npx nx test @cvm/mcp-server --skip-nx-cache -- testing/ --bail=1`.
 - test: should return from `templateOf` the keys of the last JSON object of the prompt whose values are all null, and undefined when the prompt has none — fails now: `plan-cc.ts` does not exist
 - test: should answer "done" to a prompt without a template and the template with every value true to a prompt with one — fails now: `createPlanCC` does not exist
 - test: should give the override the phase, the prompt, the template and the 1-based occurrence of that phase, use its string when it returns one and the default when it returns undefined — fails now: `createPlanCC` does not exist
-- test: should return from `runInNode` the prompts in order, the lines printed with `console.log` and the files written, for a small program that reads a file, asks two CCs and writes a file — fails now: `plan-run.ts` does not exist
-- test: should give `runInNode` the CVM platform: `JSON.parse("{bad")` is null and `fs.readFile` of a missing file is null — fails now: `plan-run.ts` does not exist
-- test: should return from `runInVm` the same prompts, output and files as `runInNode` for that small program — fails now: `plan-run.ts` does not exist
-- test: should reject from `runInVm` with the compile errors of a program that does not compile, and with the runtime error of a program that fails — fails now: `plan-run.ts` does not exist
-- test: should stop both runners with an error after 500 prompts — fails now: `plan-run.ts` does not exist
+- test: should return from `runInVm` the prompts in order, the lines printed with `console.log` and the files written, for a small program that reads a file, asks two CCs and writes a file — fails now: `plan-run.ts` does not exist
+- test: should give the program null from `fs.readFile` for a file that is not in the files given to `runInVm` — fails now: `plan-run.ts` does not exist
+- test: should reject from `runInVm` with the compile errors of a program that does not compile — fails now: `plan-run.ts` does not exist
+- test: should reject from `runInVm` with the runtime error of a program that fails — fails now: `plan-run.ts` does not exist
+- test: should stop `runInVm` with an error after 500 prompts — fails now: `plan-run.ts` does not exist
 - test: should report no diagnostics from `typeCheckProgram` for `apps/cvm-server/programs/planexecutor.ts` under strict — fails now: `typeCheckProgram` does not exist, and the file refuses the default library
 - test: should report a diagnostic with its line from `typeCheckProgram` for a program that calls a method that does not exist on a string — fails now: `typeCheckProgram` does not exist
+- test: should report a diagnostic from `typeCheckProgram` for a program that declares the type of its parsed data and reads a field that type does not have — fails now: `typeCheckProgram` does not exist
 </red>
 
 ### Implementation
@@ -427,37 +431,38 @@ export function createPlanCC(override?: PlanOverride): CvmCC;
 
 // packages/mcp-server/src/lib/testing/plan-run.ts
 export interface ProgramRun { prompts: string[]; output: string[]; files: Record<string, string>; }
-export function runInNode(source: string, cc: CvmCC, files?: Record<string, string>): ProgramRun;
 export function runInVm(source: string, cc: CvmCC, files?: Record<string, string>): Promise<ProgramRun>;
 export function typeCheckProgram(path: string): string[];            // "line N: message", empty when clean
 ```
-- `runInNode`: `ts.transpileModule` (the `typescript` package, already used by `@cvm/parser`), then
-  `new Function('CC', 'fs', 'console', 'JSON', js + '\nmain();')` with: `CC` = record the prompt, call
-  the test CC; `fs` = `readFile` / `writeFile` on a copy of `files` (`null` when missing, `true` after
-  a write); `console.log` = push the argument as the VM's `PRINT` does for a string; `JSON` =
-  `{ parse: text → value or null when it throws, stringify: JSON.stringify }`.
-- `runInVm`: `new VMManager(new FileStorageAdapter(<a fresh directory from mkdtemp under os.tmpdir()>), <the same in-memory file system, as a FileSystemService>)`;
-  `initialize`, `loadProgram`, `startExecution`, then `getNext` / `reportCCResult` until `completed`;
-  `error` rejects with its text; output from `getExecutionOutput`; `dispose` and removal of the
-  directory in a `finally`. The storage is the real one on purpose: every CC goes through the real
-  serialization.
-- Both runners keep the files in one in-memory object implementing `FileSystemService`
-  (`packages/vm/src/lib/file-system.ts`, exported by `@cvm/vm`): `listFiles` returns an empty CVM array.
-- `typeCheckProgram`: `ts.createProgram([path], { noEmit: true, strict: true, target: ES2022, lib: ['lib.es2022.d.ts'], types: [] })`,
-  `ts.getPreEmitDiagnostics`. No DOM and no Node types, so the program's own `declare`s do not clash.
-- `apps/cvm-server/programs/planexecutor.ts`, first lines: no reference line;
+- `runInVm`: `new VMManager(new FileStorageAdapter(<a fresh directory from mkdtemp under os.tmpdir()>), <the in-memory file system below>)`;
+  `initialize`, `loadProgram` (it throws "Compilation failed: …" with the compile errors),
+  `startExecution`, then `getNext` / `reportCCResult` until `completed`; each `waiting` records the
+  prompt and calls the test CC; `error` rejects with its text; the 501st prompt rejects; output from
+  `getExecutionOutput`; `dispose` and removal of the directory in a `finally`. The storage is the
+  real one on purpose: every CC goes through the real serialization.
+- The files live in one in-memory object implementing `FileSystemService`
+  (`packages/vm/src/lib/file-system.ts`, exported by `@cvm/vm`), built from a copy of `files`:
+  `readFile` gives `null` for a missing path, `writeFile` stores and gives `true`, `listFiles` returns
+  an empty CVM array. `ProgramRun.files` is its content at the end.
+- `typeCheckProgram`: `ts.createProgram([path], { noEmit: true, strict: true, target: ES2022, lib: ['lib.es2022.d.ts'], types: [] })`
+  and `ts.getPreEmitDiagnostics`, from the `typescript` package `@cvm/parser` already uses. No DOM and
+  no Node types, so the program's own `declare`s do not clash.
+- `apps/cvm-server/programs/planexecutor.ts`, its head — no reference line, then:
   `declare function CC(prompt: string): string;`
   `declare var fs: { readFile(path: string): string | null; writeFile(path: string, content: string): boolean };`
-  `declare var console: { log(message: string): void };` Inside `main()`, only the annotations the
-  strict check asks for. The CVM compiler ignores declarations and type annotations: it compiles the
-  body of `main` from the syntax tree.
-Trap: the VM pushes `undefined` as its own object and prints it as "undefined"; the small program of
-the equality test prints strings and numbers only.
+  `declare var console: { log(message: string): void };`
+  `interface UplanBlock { id: string; title: string; intro: string; red: string; redItems: string[]; redKeys: string[]; success: string; successItems: string[]; planRef: string; }`
+  `interface Uplan { type?: 'tddab' | 'step' | null; mission: string; sourceFile: string; sourceFiles?: string[]; blocks: UplanBlock[]; }`
+  and in `main()`: `var data: Uplan = JSON.parse(raw);`, then only the annotations the strict check
+  asks for. The two interfaces say what `packages/mcp-server/src/lib/uplan.ts` writes (a CVM program
+  has no imports, so the shape is declared here a second time, as types only). The CVM compiler
+  ignores declarations, interfaces and type annotations: it compiles the body of `main` from the
+  syntax tree.
 
 If a test or a criterion fails, the cause is found with Protocol D — `${CLAUDE_PLUGIN_ROOT}/commands/mind-sets/debug-protocol.md`, read in full — before any change.
 
 <success>
-- [ ] `runInNode` and `runInVm` return equal prompts, output and files for the same program and CC; `typeCheckProgram` is clean on `apps/cvm-server/programs/planexecutor.ts`
+- [ ] `runInVm` returns the prompts, the output and the files of a program run in the real VM with the real storage; `typeCheckProgram` is clean on `apps/cvm-server/programs/planexecutor.ts`, whose `data` is declared as `Uplan` and whose declarations hold no `any`
 - [ ] The behaviour of `planexecutor.ts` is unchanged: `packages/mcp-server/src/lib/planexecutor.spec.ts` and `tddab-e2e.spec.ts` pass without an edit in this block
 - [ ] Gate: `npx nx run-many --target=typecheck --all --skip-nx-cache && npx nx run-many --target=lint --all` · `ast-grep scan --globs '!externals/**' --globs '!**/src/api/**'` → exit 0
 - [ ] Block tests: `npx nx test @cvm/mcp-server --skip-nx-cache -- --bail=1` → all pass
@@ -485,20 +490,24 @@ for GREEN-GATE and for both VERIFYs. The JSON extraction (`indexOf("{")`, `lastI
 the other prompts, the opening sentence and FINAL REVIEW are block 07: here they stay as they are,
 except that the two gates are written in their final form.
 Tests: `packages/mcp-server/src/lib/planexecutor.spec.ts` is rewritten on the harness of block 05 —
-every scenario runs through `runInNode` AND `runInVm` and the two `ProgramRun`s are equal; the uplan
+every scenario runs through `runInVm`; the uplan
 comes from `buildUplan` on a plan parsed by `parseTddabPlan` (a small plan text built by one helper
 of the spec, never a hand-made uplan). Its describes "verdict parsing", "cross-check re-verify
 gating", "cross-check submit wording and JSON extraction" and "cross-check answer validation and
 re-ask" test the contract that goes away and are deleted with it; "tiered test scope in prompts"
 stays, on the new phases. `packages/mcp-server/src/lib/tddab-e2e.spec.ts` drives the sample plans
 with `createPlanCC` and `runInVm`. `docs/PLAN_FORMAT.md` describes the cycle with CROSS-CHECK and
-RE-VERIFY (around lines 229, 267, 281-282): it is updated to the new flow.
-Files: `apps/cvm-server/programs/planexecutor.ts`, the two spec files, `docs/PLAN_FORMAT.md`.
+RE-VERIFY (around lines 229, 267, 281-282): it is updated to the new flow, and so are the two other
+documents of this repository that describe the cycle: `README.md` (around line 372) and
+`skills/cvm-plan-execute/SKILL.md` (around line 39). `apps/cvm-server/CHANGELOG.md` is history and
+is not touched.
+Files: `apps/cvm-server/programs/planexecutor.ts`, the two spec files, `docs/PLAN_FORMAT.md`,
+`README.md`, `skills/cvm-plan-execute/SKILL.md`.
 Focused run: `npx nx test @cvm/mcp-server --skip-nx-cache -- planexecutor.spec.ts --bail=1`.
 </intro>
 
 <red>
-- test: should ask a TDDAB block for RED, GREEN, GREEN-GATE, VERIFY, MEMORY-BANK, COMMIT in this order and end with FINAL-REVIEW, in Node and in the VM with equal runs — fails now: the third prompt is VERIFY PHASE and a CROSS-CHECK follows, which `phaseOf` does not know
+- test: should ask a TDDAB block for RED, GREEN, GREEN-GATE, VERIFY, MEMORY-BANK, COMMIT in this order and end with FINAL-REVIEW — fails now: the third prompt is VERIFY PHASE; it has no JSON template, so the test CC answers "done" and the program loops on FIX and RE-VERIFY until the 500-prompt limit
 - test: should ask a step block for EXECUTE, VERIFY, MEMORY-BANK, COMMIT and never for GREEN-GATE — fails now: the step VERIFY has no JSON template, so the test CC answers "done" and the program loops on FIX until the 500-prompt limit
 - test: should put in the GREEN-GATE prompt a JSON template with exactly the `redKeys` of the block and the text of each test — fails now: no prompt has the GREEN-GATE marker
 - test: should put in the VERIFY prompt the criteria numbered `c1:`, `c2:`, … with the text of each `successItems` entry and a JSON template with exactly those keys, for a TDDAB block and for a step block — fails now: the VERIFY prompt has no template
@@ -512,9 +521,9 @@ Focused run: `npx nx test @cvm/mcp-server --skip-nx-cache -- planexecutor.spec.t
 - test: should count the attempt in the header of a gate asked again ("(attempt 2)") and the fix in the header of a FIX — fails now: the headers are RE-VERIFY and CROSS-CHECK RETRY
 - test: should never produce a prompt with the words CROSS-CHECK or RE-VERIFY, and never read `passed` or `failed` (a VERIFY answered "passed" is asked again as not valid) — fails now: both phases exist and "passed" ends VERIFY
 - test: should print "ERROR" and complete without a prompt when a block of `uplan.json` has no `successItems` — fails now: the program does not read the field
-- test: should write `.cvm/uplan-progress.json` with the id of each completed block and skip the blocks it lists on a second run — fails now: the scenario cannot be driven, because the test CC does not know CROSS-CHECK
+- test: should write `.cvm/uplan-progress.json` with the id of each completed block and skip the blocks it lists on a second run — fails now: the run never completes a block: VERIFY PHASE has no JSON template, the test CC answers "done" and the program loops on FIX and RE-VERIFY until the 500-prompt limit
 - test: should carry the focused scope in RED, GREEN, GREEN-GATE, EXECUTE and every FIX, and the block scope in every VERIFY — fails now: GREEN-GATE does not exist
-- test: should run the three blocks of `test/programs/tddab/sample-plan.md` and the blocks of `sample-step-plan.md` to completion through `parseTddabPlan` → `buildUplan` → `runInVm` with the default test CC (`tddab-e2e.spec.ts`) — fails now: the test CC throws on the CROSS-CHECK prompt
+- test: should run the three blocks of `test/programs/tddab/sample-plan.md` and the blocks of `sample-step-plan.md` to completion through `parseTddabPlan` → `buildUplan` → `runInVm` with the default test CC (`tddab-e2e.spec.ts`) — fails now: the default test CC answers "done" to VERIFY PHASE, which has no JSON template, and the run stops at the 500-prompt limit
 </red>
 
 ### Implementation
@@ -591,16 +600,16 @@ At the start, after the missing-file check: a block without `successItems` or `r
 "ERROR: .cvm/uplan.json has no items — run parsePlan again" and returns.
 `planexecutor.spec.ts`: one helper builds the plan text of a scenario (blocks with their tests and
 criteria) and returns the files map with `.cvm/uplan.json` from `buildUplan`; one helper runs a
-scenario in both runners and asserts the two runs equal before returning one; the scenarios are
+scenario with `runInVm` and returns its `ProgramRun`; the scenarios are
 overrides of `createPlanCC` ("at the first GREEN-GATE set this key to false").
 
 If a test or a criterion fails, the cause is found with Protocol D — `${CLAUDE_PLUGIN_ROOT}/commands/mind-sets/debug-protocol.md`, read in full — before any change.
 
 <success>
 - [ ] A TDDAB block runs RED, GREEN, GREEN-GATE, VERIFY, UPDATE MEMORY BANK, COMMIT and a step block EXECUTE, VERIFY, UPDATE MEMORY BANK, COMMIT; the program contains no `CROSS-CHECK`, no `RE-VERIFY`, no `startsWith("passed")` and no `submitTest`
-- [ ] Every scenario of `planexecutor.spec.ts` runs in Node and in the VM with equal runs; the file has no loop over `vm.getNext`, no hand-made uplan and no private `toRedKey`
+- [ ] Every scenario of `planexecutor.spec.ts` runs through `runInVm`; the file has no loop over `vm.getNext`, no hand-made uplan and no private `toRedKey`
 - [ ] `typeCheckProgram` is clean on `apps/cvm-server/programs/planexecutor.ts`
-- [ ] `docs/PLAN_FORMAT.md` describes the new cycle and names neither CROSS-CHECK nor RE-VERIFY
+- [ ] `docs/PLAN_FORMAT.md`, `README.md` and `skills/cvm-plan-execute/SKILL.md` describe the new cycle and name neither CROSS-CHECK nor RE-VERIFY
 - [ ] Gate: `npx nx run-many --target=typecheck --all --skip-nx-cache && npx nx run-many --target=lint --all` · `ast-grep scan --globs '!externals/**' --globs '!**/src/api/**'` → exit 0
 - [ ] Block tests: `npx nx test @cvm/mcp-server --skip-nx-cache -- --bail=1` → all pass
 - [ ] Regression: `npx nx run-many --target=test --all --nxBail --skip-nx-cache -- --bail=1` → all pass
@@ -622,7 +631,7 @@ regressions. Report the final status." and does not carry the mission.
 This block gives every prompt the shape: opening sentence, phase header, body, closing. It changes
 texts only: no phase is added or removed and the gate loop is not touched.
 Tests: `packages/mcp-server/src/lib/planexecutor.spec.ts` (block 06 rewrote it on the harness: the
-helper that runs a scenario in Node and in the VM and the helper that builds a plan are there and are
+helper that runs a scenario in the VM and the helper that builds a plan are there and are
 used, not copied).
 Files: `apps/cvm-server/programs/planexecutor.ts`, `packages/mcp-server/src/lib/planexecutor.spec.ts`.
 Focused run: `npx nx test @cvm/mcp-server --skip-nx-cache -- planexecutor.spec.ts --bail=1`.
@@ -691,16 +700,17 @@ Focused run: `npx nx test @cvm/integration --skip-nx-cache -- e2e-outcome.spec.t
 </intro>
 
 <red>
-- test: should return `planPath` from `parseClientArgs` for `--plan=tddab/sample-plan.md`, with no program path and no answers required — fails now: `ClientArgs` has no `planPath` and the flag is read as the program path
+- test: should return `planPath` from `parseClientArgs` for `--plan=tddab/sample-plan.md`, with `programPath` undefined and `responses` empty — fails now: `ClientArgs` has no `planPath` and the flag is returned as `programPath`
 - test: should read `--plan=` and `--expect-error=` together, in either order, leaving `responses` empty — fails now: `--plan=…` is returned as `programPath`
 - test: should return from `decideOutcome` exit code 1 with the reason "plan rejected: <text>" when the input carries a `planError` — fails now: `OutcomeInput` has no `planError`
-- test: should return exit code 0 for a plan run that completes even when the program printed nothing, and exit code 1 when a task text starts with "ERROR:" — fails now: `decideOutcome` knows neither case for a plan run
+- test: should return from `decideOutcome` exit code 1 with the reason "task error: <text>" when the input carries a `taskError` — fails now: `OutcomeInput` has no `taskError` and the result is exit code 0, "completed"
 </red>
 
 ### Implementation
 ```typescript
 // packages/integration/src/e2e-outcome.ts
-export interface ClientArgs { programPath: string; responses: string[]; expectError?: string; planPath?: string; }
+export interface ClientArgs { programPath?: string; responses: string[]; expectError?: string; planPath?: string; }
+// programPath is absent in plan mode: the client prints its usage and exits 1 when neither is given
 export interface OutcomeInput { /* as today */ planError?: string; taskError?: string; }
 // PLAN_FLAG = '--plan=' beside EXPECT_ERROR_FLAG; decideOutcome: planError → "plan rejected: …", taskError → "task error: …"
 
@@ -716,6 +726,10 @@ instead of the list, it is not written a second time. `run-all-tests.sh`: after 
 entries, a section `12-planexecutor` with `run_test "--plan=../programs/tddab/sample-plan.md"` and
 the step plan. shellcheck: `run-all-tests.sh:32-33` and `run-test.sh:71` — declare the variable, then
 assign it on its own line, and quote the command substitution.
+Trap: `run_test` takes the name and the category of an entry with `basename` and `dirname` on its
+first argument, and an argument that starts with `--plan=` is read by both as an option (exit 1,
+"unrecognized option"); once the assignment is on its own line, `set -e` stops the script there. In
+`run_test` they are written `basename -- "$test_file" .ts` and `dirname -- "$test_file"`.
 
 If a test or a criterion fails, the cause is found with Protocol D — `${CLAUDE_PLUGIN_ROOT}/commands/mind-sets/debug-protocol.md`, read in full — before any change.
 

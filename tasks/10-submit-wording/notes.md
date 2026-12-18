@@ -28,12 +28,15 @@ Source: GitHub issue #14 (opened by the user, 2026-12-18), reasoned on with the 
 11. Tests: the ones that pin the current wording updated; new ones for the opening sentence, the
     banned words, the order of the phases and the loop of the gates.
 
-12. Verification in layers: `planexecutor.ts` type-checked as regular TypeScript and run in Node on
-    the CVM platform (CC, fs, console, a JSON.parse that returns null on invalid input); the same
-    scenarios in the real VM, the two transcripts equal; one automated run through MCP in
+12. Verification in layers: `planexecutor.ts` type-checked as regular TypeScript, with the content of
+    `uplan.json` typed; its scenarios in the real VM; one automated run through MCP in
     `run-all-tests.sh` (`parsePlan` tool → the real program → getTask / submitTask) — the user: "serve
     anche giro automatizzato del mcp, perché quello testa la vm della cvm"; then a real run by Claude
     on a real plan with the local build (`cvm-dbg`), and the user's run of plan 07 with the local model.
+    Changed on 2026-12-18, in the review of the plan: the run in Node, with the two transcripts
+    compared, is dropped. The user: it was an idea ("visto che è subset di ts, magari alcune cose si
+    possono testare"), to keep only if it served; the real VM already proves the program and blocks
+    01-03 close the differences the comparison would have found. The type-check stays.
 13. Three easy improvements of the compiler, asked by the user ("mettile tutte e tre"): an operator
     the compiler does not handle is a compile error instead of being dropped in silence; every
     declarator of a `var` statement is compiled; `&&` and `||` short-circuit.
@@ -176,14 +179,16 @@ PROPOSE, 2026-12-18.
 2. **Owners.** (a) `packages/mcp-server/src/lib/uplan.ts` — `toRedKey`, `findDuplicateRedKey`,
    `deducePlanType`, the block mapping (moved out of `mcp-server.ts`), exported from the package's
    `index.ts`. (b) `packages/mcp-server/src/lib/testing/plan-cc.ts` — the test CC and the scenario
-   type; `plan-run-node.ts` and `plan-run-vm.ts` — the two runners with one signature. (c) the
-   scenarios live in `planexecutor.spec.ts`. The MCP run stays in `test/integration/mcp-test-client.ts`
-   and imports the test CC from `@cvm/mcp-server`'s testing entry.
-3. **Contracts.** `buildUplan(plan) → Uplan` (a typed object: `type`, `mission`, `sourceFile(s)`,
-   `blocks[]` with `success: string`, `successItems: string[]`, `redKeys: string[]`). Test CC:
-   `(prompt: string) → string`. Runner: `(uplan, cc) → Promise<string[]>` (the prompts, in order) —
-   the same for Node and for the VM. Nothing is injected at run time in production: the program reads
-   `.cvm/uplan.json` as today.
+   type; `packages/mcp-server/src/lib/testing/plan-run.ts` — the runner in the real VM and the
+   type-check of a program. (c) the scenarios live in `planexecutor.spec.ts`. The MCP run stays in
+   `test/integration/mcp-test-client.ts` and imports the test CC by relative path, as it already
+   imports `e2e-outcome.js`.
+3. **Contracts.** `buildUplan(mission, sourceFile, blocks, sourceFiles?) → Uplan` (a typed object:
+   `type`, `mission`, `sourceFile(s)`, `blocks[]` with `success: string`, `successItems: string[]`,
+   `redItems: string[]`, `redKeys: string[]`). Test CC: `(prompt: string) → string`. Runner:
+   `runInVm(source, cc, files?) → Promise<ProgramRun>` (the prompts in order, the printed lines, the
+   files written), for any CVM program. `typeCheckProgram(path) → string[]`. Nothing is injected at
+   run time in production: the program reads `.cvm/uplan.json` as today, into a declared `Uplan`.
 4. **Not owned here.** The grammar of the plan and the split of `<success>` — `tddab-parser.ts`. The
    VM and its limits — `@cvm/vm`. `SUBMIT_REMINDER` and the tools — `mcp-server.ts` (read by the MCP
    run, not changed). The seven look-alike programs of `test/programs/11-tddab/` — they prove the VM.
@@ -196,14 +201,18 @@ PROPOSE, 2026-12-18.
 
 Added after the reading of the parser and the VM, approved by the user ("mettile tutte e tre e passa
 al piano"): the three compiler improvements live in `packages/parser/src/lib/compiler/` (their owner);
-the Node runner gives the program the CVM platform (CC, fs, console, JSON.parse → null on invalid
-text); the test CC throws on a prompt that starts with "ERROR:"; `uplan.json` blocks also carry
+the test CC throws on a prompt that starts with "ERROR:"; `uplan.json` blocks also carry
 `redItems` (the FIX after GREEN-GATE names the failed tests). Test support sits in
 `packages/mcp-server/src/lib/testing/`, beside the existing `test-transport.ts`.
 
-Verification in three layers, in this order: (1) `planexecutor.ts` type-checked and linted as regular
-TypeScript and run in Node with the test CC; (2) the same scenarios in the real VM, the two
-transcripts equal; (3) one full run through MCP (`parsePlan` tool → program → getTask / submitTask).
+Verification in three layers, in this order: (1) `planexecutor.ts` type-checked as regular
+TypeScript, `uplan.json` read into a declared type; (2) its scenarios in the real VM; (3) one full
+run through MCP (`parsePlan` tool → program → getTask / submitTask).
+
+Changed with the user on 2026-12-18, in the second review of the plan: no run in Node (requirement
+12); one file `plan-run.ts`; the test CC imported by relative path; the whole end-to-end suite stays
+in the success of block 03 (the user: "qui test durano poco, non è problema di ore, sto progetto è
+piccolo") — a declared exception to "a block runs nothing wider than the fast commands".
 
 ## TDDAB Rules Applied
 PLAN, 2026-12-18 — from `tddab-planner.md` and `overlays/typescript/tddab.md`, read in full.
