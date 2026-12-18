@@ -3,7 +3,6 @@
 [STATUS]
 @state::IDLE
 @lastClosed::09-mcp-sdk-v2{j-close 2026-10-11;merged→main 64966fe;pushed;history.md §2026-10-11}
-@submodule::.ai-agent→branch feature/06-tddab-review{pushed;user keeps it;¬change}
 
 [RELEASED]
 ✓cvm-server@3.0.0::2026-10-11 via PR #13 main→production→CI verify green(Actions v7,e2e 64/64)→user merge→CD release.yml(OIDC,provenance,sigstore logIndex 3204776013)→npm latest=3.0.0{deps @modelcontextprotocol/server ^2.3.1,zod ^4.2.0;engines node>=22}

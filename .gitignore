@@ -71,3 +71,5 @@ test-results.log.cvm
 # Build artifacts
 apps/cvm-server/main.cjs
 **/tsconfig.tsbuildinfo
+.lsai/
+problem-chrome-dt/

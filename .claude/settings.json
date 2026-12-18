@@ -1,3 +1,8 @@
 {
-  "$schema": "https://json.schemastore.org/claude-code-settings.json"
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Read(~/.claude/plugins/cache/ai-agent/**)"
+    ]
+  }
 }
