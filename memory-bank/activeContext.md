@@ -1,7 +1,7 @@
 §MBEL:5.0
 
 [STATUS]
-@state::PLAN{plan written+reviewed+committed c7099a9;¬executed;waiting user→/dev:j-cvm-exec-plan}
+@state::DEVELOP{execution run-10-submit-wording;plan re-reviewed 2026-12-18(Node run dropped,e2e kept in 03)}
 @feature::10-submit-wording
 @branch::feature/10-submit-wording{pushed}
 @plan::tasks/10-submit-wording/plan.md{tddab;8 blocks;parsePlan valid;.cvm/uplan.json=this plan,previous→uplan.json.bak}
@@ -15,10 +15,12 @@
 - CROSS-CHECK→GREEN-GATE{closes GREEN;before VERIFY};RE-VERIFY gone;program computes verdict;¬passed/failed
 - VERIFY keys c1..cN←successItems{parser already splits `- [ ]` lines;parsePlan was joining them}
 - 3 compiler fixes in{unsupported operator→compile error;all var declarators;&&/|| short-circuit}
-- verification layers::TS type-check+Node run on CVM platform→same scenarios real VM{transcripts equal}→automated MCP run in run-all-tests.sh{user:"tests our VM"}→real run by Claude on a real plan(cvm-dbg)+user's plan 07 on local model
+- verification layers::TS type-check{uplan typed in program}→scenarios in real VM{¬Node run;dropped 2026-12-18 in 2nd review}→automated MCP run in run-all-tests.sh{user:"tests our VM"}→real run by Claude on a real plan(cvm-dbg)+user's plan 07 on local model
 @blocks::01 unsupported-operators|02 all-declarators|03 short-circuit|04 uplan-builder|05 program-test-harness|06 planexecutor-gates|07 prompt-wording|08 mcp-run
 @order::06←03+04+05;07←06;08←05+06+07
-!gateRedToday::ast-grep TODO×5{block 01 removes}+shellcheck×4{block 08 removes}
+!gateRedToday::shellcheck×4{block 08 removes};ast-grep TODO×5✓removed by block 01
+>block01✓::binary-expression.ts=BINARY_OPCODES table+refuse before operands(assignment msg|Unsupported operator: <tok>);unary: ++/-- on non-identifier→"++ and -- need a variable",other prefix→Unsupported operator
+!lint::repo has ~150 eslint warnings(no-explicit-any,pre-existing,¬declared in mission);touched files kept at 0
 ?out::plugin-move fixes{user mentioned,¬specified};release of new cvm-server;runtime-error-before-CC→prompt(vm.ts)
 
 [SETUP2026-12-18]

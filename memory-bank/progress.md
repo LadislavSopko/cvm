@@ -1,13 +1,14 @@
 §MBEL:5.0
 
 [STATUS]
-@state::PLAN
+@state::DEVELOP
 
 [ACTIVE]
 ⚡10-submit-wording{2026-12-18;issue #14;tasks/10-submit-wording/}
 ✓LISTEN+BRAINSTORM+ANALYZE+INVENTORY+PROPOSE
 ✓PLAN{plan.md 8 blocks;/dev:j-review-plan approved after 3 fixes;c7099a9 pushed}
-?DEVELOP::0/8{/dev:j-cvm-exec-plan tasks/10-submit-wording/plan.md}
+⚡DEVELOP::1/8{run-10-submit-wording}
+✓01-compiler-unsupported-operators{12 tests;parser 265;fast 1270 green}
 ?acceptance::real run by Claude via cvm-dbg on a real plan;user's plan 07 run on local model{before/after,count pushes}
 ?CLOSE::/dev:j-close{@gate-final incl. e2e}
 

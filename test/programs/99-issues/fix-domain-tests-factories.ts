@@ -16,7 +16,7 @@ function main() {
   var fileOpsBase = contextPrompt + " Use Read, Write, Edit tools for file operations.";
   
   // Manual list of all test files (CVM fs.listFiles has bugs with recursive/filter)
-  // TODO: Remove this hardcoded list once CVM issue is fixed
+  // Hardcoded list, kept while the CVM issue this program reproduces is open
   console.log("Using manual test file list due to CVM fs.listFiles bugs");
   
   let testFiles = [

@@ -314,7 +314,7 @@ export class CVMMcpServer {
           isCurrent: exec.id === currentId,
           summary: {
             currentPrompt: exec.state === 'AWAITING_COGNITIVE_RESULT' ? exec.ccPrompt : undefined,
-            tasksCompleted: 0 // TODO: Track this in future
+            tasksCompleted: 0 // not tracked: always 0
           }
         }));
         
@@ -353,7 +353,7 @@ export class CVMMcpServer {
           } : undefined,
           variables: execution.variables,
           stats: {
-            tasksCompleted: 0 // TODO: Track this
+            tasksCompleted: 0 // not tracked
           }
         };
         

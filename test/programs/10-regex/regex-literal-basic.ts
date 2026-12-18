@@ -18,7 +18,7 @@ function main() {
   console.log("✓ Global flag: " + (globalMultiline.global ? "true" : "false"));
   console.log("✓ Multiline flag: " + (globalMultiline.multiline ? "true" : "false"));
   
-  // Complex regex patterns for TODO orchestration
+  // Complex regex patterns for to-do orchestration
   console.log("\n--- TODO Orchestration Patterns ---");
   
   // Email validation pattern
