@@ -1,0 +1,14 @@
+id: no-sql-string-concat-swift
+language: swift
+severity: error
+message: "No SQL built by string concatenation; use parameterized queries (placeholders + bound params)."
+# A statement, not a word: `SELECT … FROM`, `INSERT INTO`, `UPDATE <table> SET`, `DELETE FROM`. A message
+# that says "update" or "delete" is not SQL. A query split so that its literal piece holds no such
+# structure is not found.
+rule:
+  kind: additive_expression
+  pattern: $SQL + $VAR
+constraints:
+  SQL:
+    kind: line_string_literal
+    regex: "(?i)\\b(select\\b[\\s\\S]*\\bfrom|insert\\s+into|update\\s+[\\w.\\[\\]\"`]+\\s+set|delete\\s+from)\\b"

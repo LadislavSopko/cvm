@@ -2,6 +2,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+# THE USER — READ FIRST
+
+**Talk to the user in Italian.** Every answer, question (AskUserQuestion included), summary and
+explanation is in Italian. Code, identifiers and commit messages stay as the project writes them.
+
+**The user is a programmer.** Nothing more than what this file and the project's rules say.
+
 ## What is CVM and Why It Matters
 
 CVM (Cognitive Virtual Machine) is not just a task execution engine - it's a lifeline for Claude. Think of it as:
@@ -156,3 +163,12 @@ personal/per-developer files, the git-crypt key itself, and the API keys the pro
   building or running anything — otherwise `.00-secrets/` files are unreadable (still encrypted).
 - The git-crypt key is the ONLY backup → keep it in a password manager.
 - Runbook: `docs/git-encryption.md` · non-violable rules: `docs/SECURITY.md`.
+
+## Memory Bank — stato reale (AUTO-LOADED)
+@memory-bank/README.md
+@memory-bank/productContext.md
+@memory-bank/systemPatterns.md
+@memory-bank/techContext.md
+@memory-bank/activeContext.md
+@memory-bank/progress.md
+MB was READEN!
