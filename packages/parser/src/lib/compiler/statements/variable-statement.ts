@@ -10,9 +10,11 @@ export const compileVariableStatement: StatementVisitor<ts.VariableStatement> = 
   state,
   { compileExpression }
 ) => {
-  const decl = node.declarationList.declarations[0];
-  if (decl.initializer) {
-    compileExpression(decl.initializer);
-    state.emit(OpCode.STORE, decl.name.getText());
+  // every declarator, in source order; one without an initializer emits nothing
+  for (const decl of node.declarationList.declarations) {
+    if (decl.initializer) {
+      compileExpression(decl.initializer);
+      state.emit(OpCode.STORE, decl.name.getText());
+    }
   }
 };

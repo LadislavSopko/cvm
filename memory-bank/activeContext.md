@@ -20,6 +20,7 @@
 @order::06←03+04+05;07←06;08←05+06+07
 !gateRedToday::shellcheck×4{block 08 removes};ast-grep TODO×5✓removed by block 01
 >block01✓::binary-expression.ts=BINARY_OPCODES table+refuse before operands(assignment msg|Unsupported operator: <tok>);unary: ++/-- on non-identifier→"++ and -- need a variable",other prefix→Unsupported operator
+>block02✓::variable-statement.ts loops every declarator{as for-statement.ts}
 !lint::repo has ~150 eslint warnings(no-explicit-any,pre-existing,¬declared in mission);touched files kept at 0
 ?out::plugin-move fixes{user mentioned,¬specified};release of new cvm-server;runtime-error-before-CC→prompt(vm.ts)
 

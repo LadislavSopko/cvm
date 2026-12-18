@@ -7,8 +7,9 @@
 ⚡10-submit-wording{2026-12-18;issue #14;tasks/10-submit-wording/}
 ✓LISTEN+BRAINSTORM+ANALYZE+INVENTORY+PROPOSE
 ✓PLAN{plan.md 8 blocks;/dev:j-review-plan approved after 3 fixes;c7099a9 pushed}
-⚡DEVELOP::1/8{run-10-submit-wording}
+⚡DEVELOP::2/8{run-10-submit-wording}
 ✓01-compiler-unsupported-operators{12 tests;parser 265;fast 1270 green}
+✓02-compiler-all-declarators{4 tests;parser 267,vm 681}
 ?acceptance::real run by Claude via cvm-dbg on a real plan;user's plan 07 run on local model{before/after,count pushes}
 ?CLOSE::/dev:j-close{@gate-final incl. e2e}
 

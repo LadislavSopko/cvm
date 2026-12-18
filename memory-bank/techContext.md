@@ -41,7 +41,8 @@ TS→resolves.js→actual.tsFiles
 ✗classes+async/await+modules+try/catch+destructuring+spread
 @methods::fixed table packages/parser/src/lib/compiler/expressions/method-table.ts{24;¬map/filter/forEach/Number()}
 @vars::all global{STORE/LOAD by name;¬scope}
-!divergesFromTS{until feature 10 lands}::&&/|| evaluate BOTH operands{x!==null&&x.k→runtime error};unhandled binary/unary operator compiled to nothing{??,in,bitwise,assignment inside expression,for(...;i=i+1)};var a=1,b=2→only first declarator
+✓refused::??,in,bitwise,**,~,assignment inside expression(for header incl),++/-- on non-variable→compile error{f10 block01}
+!divergesFromTS{until feature 10 block 03}::&&/|| evaluate BOTH operands{x!==null&&x.k→runtime error}
 !divergesFromTS{stays}::JSON.parse(invalid)→null¬throw;fs.readFile(missing)→null;typeof→'array'|'null';runtime error right before CC→prompt "ERROR: … How should I proceed?"(vm.ts);array/object + string ¬content
 @state::serialized to storage at every CC{vm-manager.ts;heap refs survive}
 
