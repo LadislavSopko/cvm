@@ -368,8 +368,8 @@ flowchart LR
   and advancing as each is reported done. Completed blocks are checkpointed to
   `.cvm/uplan-progress.json`, so an interrupted run **resumes** where it left off.
 
-Plans come in two flavours: **`tddab`** (test-driven blocks, `RED → GREEN → VERIFY →
-CROSS-CHECK → COMMIT`) and **`step`** (action blocks, `EXECUTE → VERIFY → COMMIT`), and
+Plans come in two flavours: **`tddab`** (test-driven blocks, `RED → GREEN → GREEN-GATE →
+VERIFY → COMMIT`) and **`step`** (action blocks, `EXECUTE → VERIFY → COMMIT`), and
 can span a single file or an index file plus multiple sub-files.
 
 **CVM-PP is a documented, stable contract.** If an AI (or any tool) produces a plan that

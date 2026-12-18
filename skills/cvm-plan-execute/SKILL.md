@@ -34,9 +34,11 @@ you the next task. Follow the prompts like a guide rope — do not run ahead.
    2. Do exactly what it asks:
       - **RED** — write ONLY the failing tests listed; no production code yet.
       - **GREEN** — implement the minimum to make them pass; read `planRef` for detail.
-      - **VERIFY** — prove each `<success>` item against real code with file:line
-        evidence; respond `passed` / `failed`.
-      - **CROSS-CHECK** — confirm each listed test physically exists.
+      - **GREEN-GATE** — find and run each listed test; complete the JSON with `true`
+        (exists and passes) or `false` for each.
+      - **VERIFY** — check each `<success>` criterion (`c1`, `c2`, …) against the real
+        state; complete the JSON with `true` or `false` for each.
+      - **FIX** — fix the items a gate reported `false`; the same gate follows.
       - **UPDATE MEMORY BANK / COMMIT** — as instructed (`feat:` for tddab, `chore:` for
         step blocks).
    3. `submitTask` — send the result and wait for confirmation.
@@ -62,8 +64,8 @@ To re-run from scratch instead, delete `.cvm/uplan-progress.json` first.
 - **Never skip a task.** Work them in the order CVM gives them.
 - **Never answer outside the current `getTask` prompt.** Do only what this task asks — do
   not jump ahead to a later block or do work not requested.
-- **Report blockers honestly via `submitTask`.** If VERIFY fails, respond `failed` so the
-  executor gives you a FIX phase; if you are genuinely stuck, say so rather than faking
+- **Report blockers honestly via `submitTask`.** If a check fails, set its key to `false`
+  so the executor gives you a FIX phase; if you are genuinely stuck, say so rather than faking
   progress. The plan may need the author's changes.
 - **Keep CVM calls in the main loop** — the synchronous protocol is the guide rope; the
   actual work (writing tests, editing code, running builds) can use any tools.

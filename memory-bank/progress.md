@@ -7,12 +7,13 @@
 ⚡10-submit-wording{2026-12-18;issue #14;tasks/10-submit-wording/}
 ✓LISTEN+BRAINSTORM+ANALYZE+INVENTORY+PROPOSE
 ✓PLAN{plan.md 8 blocks;/dev:j-review-plan approved after 3 fixes;c7099a9 pushed}
-⚡DEVELOP::5/8{run-10-submit-wording}
+⚡DEVELOP::6/8{run-10-submit-wording}
 ✓01-compiler-unsupported-operators{12 tests;parser 265;fast 1270 green}
 ✓02-compiler-all-declarators{4 tests;parser 267,vm 681}
 ✓03-compiler-short-circuit{2 bytecode+9 VM tests;14 parser assertions to new shape;parser 269,vm 690;e2e 64/64}
 ✓04-uplan-builder{uplan.spec 9+parsePlan 2 cases;mcp-server 174}
 ✓05-program-test-harness{plan-cc.spec 21+plan-run.spec 8;mcp-server 203}
+✓06-planexecutor-gates{planexecutor.spec 19 tests(+params) on runInVm;tddab-e2e 4;mcp-server 211}
 ?acceptance::real run by Claude via cvm-dbg on a real plan;user's plan 07 run on local model{before/after,count pushes}
 ?CLOSE::/dev:j-close{@gate-final incl. e2e}
 

@@ -127,7 +127,7 @@ DebuggableExecution
 @purpose::contractForMarkdownPlanGrammar{parsedByMCPtool;executedByplanexecutor}
 @format::single-file|multi-file{index.md+<files>/file1.md}
 @types::tddab{RED→GREEN→VERIFY→CROSS-CHECK→COMMIT}|step{EXECUTE→VERIFY→COMMIT}
-?feature10::tddab{RED→GREEN→GREEN-GATE→VERIFY→MB→COMMIT};gates=JSON per item,verdict by program{planned,¬built}
+@types10::tddab{RED→GREEN→GREEN-GATE→VERIFY→MB→COMMIT}|step{EXECUTE→VERIFY→MB→COMMIT};gates=JSON per item,verdict by program{built f10 block06}
 @detection::deducePlanType{autoDetectFromStructure}
 @compiler::parsePlan{packages/mcp-server/src/lib/mcp-server.ts}
 @output::.cvm/uplan.json{type+mission+sourceFile+sourceFiles+blocks[id/title/intro/red/redItems/redKeys/success/successItems/planRef]}

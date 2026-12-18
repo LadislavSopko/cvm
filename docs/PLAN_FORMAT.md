@@ -226,7 +226,7 @@ Consequences:
 - A plan with mixed `<red>` and `<actions>` blocks is classified as **`tddab`** as a
   whole (the executor still runs each block by its own nature where relevant). If you
   want a pure `step` plan, make every block an `<actions>` block.
-- `tddab` blocks get the full RED → GREEN → VERIFY → CROSS-CHECK → COMMIT cycle and
+- `tddab` blocks get the full RED → GREEN → GREEN-GATE → VERIFY → COMMIT cycle and
   commit with `feat:`. `step` blocks get EXECUTE → VERIFY → COMMIT and commit with
   `chore:`.
 
@@ -269,7 +269,7 @@ Key points:
   `redItems[i]`.
 - **`redKeys`** are derived from each `red`/`action` item by: strip non-alphanumeric
   (keep spaces), trim, collapse spaces to `_`, lowercase (no truncation). They are
-  used by the executor's CROSS-CHECK phase to confirm each test actually exists.
+  the keys of the executor's GREEN-GATE, which confirms each test exists and passes.
   Two red tests of one block that normalize to the same key are a validation error.
 
 ---
@@ -282,15 +282,20 @@ agent does the work and reports back after each; CVM advances only on the agent'
 **`tddab` block:**
 1. **RED** — write only the failing tests from `<red>`.
 2. **GREEN** — implement the minimum to pass; reads `planRef` for detail.
-3. **VERIFY** — prove every `<success>` item with file:line evidence → `passed`/`failed`.
-4. **FIX / RE-VERIFY** loop until `passed`.
-5. **CROSS-CHECK** — confirm each `redKeys` test physically exists; fix loop if not.
-6. **UPDATE MEMORY BANK**, then **COMMIT** (`feat: <title>`).
+3. **GREEN-GATE** — for each test (`redKeys`): does it exist and pass?
+4. **VERIFY** — check each `<success>` criterion (`c1`, `c2`, …) against the real state.
+5. **UPDATE MEMORY BANK**, then **COMMIT** (`feat: <title>`).
 
 **`step` block:**
 1. **EXECUTE** the `<actions>`.
-2. **VERIFY** `<success>` → fix loop.
+2. **VERIFY** `<success>` (`c1`, `c2`, …).
 3. **UPDATE MEMORY BANK**, then **COMMIT** (`chore: <title>`).
+
+**Gates.** GREEN-GATE and VERIFY are answered with the JSON template the task gives —
+one key per item, each `true` or `false` — and the executor decides. An answer that is not
+valid (no object, a key missing, a value that is not `true`/`false`) is asked again with the
+reason. A key at `false` leads to a **FIX** that names the failed items, then the same gate
+again, until every key is `true`.
 
 **Resume:** completed block ids are appended to `.cvm/uplan-progress.json`; on restart
 those blocks are skipped. Delete that file to re-run from scratch.
