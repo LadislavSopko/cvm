@@ -471,3 +471,7 @@ E·tests::block-scoping{try/catch unsupported}→rewrite to CVM function-scope s
 ?nexus::lower npm-proxy "Maximum metadata age" so releases arrive without manual invalidation
 §nexus::~/.npmrc registry=nexus.0ics.ai npm-group→after publish invalidate nexus npm-proxy+npm-group cache
 >09-mcp-sdk-v2✓{2026-10-10→closed2026-10-11;plan.md 4/4;merged→main 64966fe;tests 1258+e2e 64/64 modern+64/64 legacy Node22;cvm-server 3.0.0 pending release via production CD;tasks/09-mcp-sdk-v2/}
+
+§2026-12-18
+>setup::.ai-agent submodule→plugin dev 2.32.16{6976d36};git-crypt .00-secrets{de14d5e};j-settings.md+ast-grep+shellcheck+CLAUDE.md user block+MB autoload{8f10f58}
+>feature 10-submit-wording opened{issue #14};LISTEN→PLAN in one session;plan c7099a9{8 blocks}

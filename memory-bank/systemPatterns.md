@@ -127,10 +127,12 @@ DebuggableExecution
 @purpose::contractForMarkdownPlanGrammar{parsedByMCPtool;executedByplanexecutor}
 @format::single-file|multi-file{index.md+<files>/file1.md}
 @types::tddab{RED→GREEN→VERIFY→CROSS-CHECK→COMMIT}|step{EXECUTE→VERIFY→COMMIT}
+?feature10::tddab{RED→GREEN→GREEN-GATE→VERIFY→MB→COMMIT};gates=JSON per item,verdict by program{planned,¬built}
 @detection::deducePlanType{autoDetectFromStructure}
 @compiler::parsePlan{packages/mcp-server/src/lib/mcp-server.ts}
 @output::.cvm/uplan.json{type+mission+sourceFile+sourceFiles+blocks[id/title/intro/red/redKeys/success/planRef]}
 @resumption::.cvm/uplan-progress.json{applicationLevelCheckpoint}
 ↳reference-impl::tddab-parser.ts{lexing+parsing}
-↳executor::test/programs/tddab/planexecutor.ts{checkpoint+resume+verify}
+↳executor::apps/cvm-server/programs/planexecutor.ts{shipped to dist/programs;loadFile '@planexecutor';checkpoint+resume}
+↳tests::packages/mcp-server/src/lib/planexecutor.spec.ts{real program in real VM};test/programs/11-tddab/*=look-alikes of an old executor{prove VM,¬planexecutor}
 @moat::durable-execution-for-agent{zero-infra+survive-process-death+orchestrate-AI}

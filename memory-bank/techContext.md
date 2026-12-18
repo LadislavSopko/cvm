@@ -2,7 +2,7 @@
 
 [CoreStack]
 @TypeScript::5.8.2{primaryLanguage}
-@NodeJs::18.16+{runtime}
+@NodeJs::>=22{.nvmrc;engines;shell default may be 18→`source ~/.nvm/nvm.sh && nvm use 22`}
 @Nx::21.2.0{monorepo+build+tooling}
 @Vitest::3.0.0{testing+coverage}
 
@@ -19,7 +19,7 @@
 @types/pino→©audit-correction::USED(logger.ts require pino);but shipsAsRUNTIMEdep⚠move-to-devDeps
 
 [DevSetup]
-!prereqs::NodeJs18.16+&npm&Git
+!prereqs::NodeJs22&npm&Git
 ?optional::ClaudeDesktop{MCPintegration}
 
 [SetupCommands]
@@ -35,11 +35,15 @@ npx nx run-many --target=test --all
 import{foo}from'./bar.js'{evenFor.tsFiles}
 TS→resolves.js→actual.tsFiles
 
-[LanguageConstraints]
-✓basicTypes+controlFlow+arrays+objects
-✓functions{¬parameters@currently}
-✗classes+async/await+modules
-✗try/catch+destructuring+spread
+[LanguageConstraints]{read from parser+vm source 2026-12-18}
+✓basicTypes+if/while/for/for-of/for-in/switch/ternary+arrays+objects{obj[key] computed OK}
+✗userFunctions::only main() body compiled;call other than CC|fs.*|JSON.parse/stringify|Object.keys|console.log|method-table→compile error "Unsupported call expression"
+✗classes+async/await+modules+try/catch+destructuring+spread
+@methods::fixed table packages/parser/src/lib/compiler/expressions/method-table.ts{24;¬map/filter/forEach/Number()}
+@vars::all global{STORE/LOAD by name;¬scope}
+!divergesFromTS{until feature 10 lands}::&&/|| evaluate BOTH operands{x!==null&&x.k→runtime error};unhandled binary/unary operator compiled to nothing{??,in,bitwise,assignment inside expression,for(...;i=i+1)};var a=1,b=2→only first declarator
+!divergesFromTS{stays}::JSON.parse(invalid)→null¬throw;fs.readFile(missing)→null;typeof→'array'|'null';runtime error right before CC→prompt "ERROR: … How should I proceed?"(vm.ts);array/object + string ¬content
+@state::serialized to storage at every CC{vm-manager.ts;heap refs survive}
 
 [RuntimeConstraints]
 ¬networkAccess{fromCVMprograms}
@@ -92,6 +96,12 @@ Vite{libraryBuilds}→outputsCJS+ESM+typeDefs+treeShaking✓
 npx nx release
 | cd apps/cvm-server/dist && npm publish
 
+[Secrets]
+@gitcrypt::.00-secrets/{docs/git-encryption.md;docs/SECURITY.md};key only in user's password manager
+
+[Workflow]
+@set::plugin dev@ai-agent{~/.claude/plugins/cache/ai-agent/dev/<version>};¬submodule;settings j-settings.md
+
 [SecuritySandboxing]
 CVMprograms→restrictedEnv
 ¬accessToNodeGlobals
@@ -102,8 +112,8 @@ resourceLimits→enforced
 @nxCloudId::©audit-correction::DECLARED(nx.json:20)but noAccessToken→orphan⚠remove-or-add-token
 @npmAudit::nexus proxy returns 400→supply-chain exposure unmeasured
 @clutter::counter.ts+graph.html+tsconfig.tsbuildinfo{committed}⚠clean
-@ci::none⚠add
-@lint::none⚠add
+@ci::✓.github/workflows{ci.yml PR main→production;release.yml push production→npm}
+@lint::✓nx lint(eslint)+ast-grep(.ast-grep/_shared+shell,sgconfig.yml)+shellcheck(.shellcheckrc){j-settings.md ## Linting}
 @configValidation::cast-without-zod despite zod available⚠enforce
 
 [InputValidation]

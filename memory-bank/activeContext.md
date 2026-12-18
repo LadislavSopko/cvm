@@ -1,12 +1,32 @@
 §MBEL:5.0
 
 [STATUS]
-@state::PLAN
+@state::PLAN{plan written+reviewed+committed c7099a9;¬executed;waiting user→/dev:j-cvm-exec-plan}
 @feature::10-submit-wording
-@branch::feature/10-submit-wording
-@plan::tasks/10-submit-wording/plan.md{tddab;8 blocks;reviewed;¬started}
-@issue::#14{planexecutor wording→gates JSON+GREEN-GATE+3 compiler fixes+test plant}
+@branch::feature/10-submit-wording{pushed}
+@plan::tasks/10-submit-wording/plan.md{tddab;8 blocks;parsePlan valid;.cvm/uplan.json=this plan,previous→uplan.json.bak}
+@issue::#14{planexecutor prompts ask written text→models end turn ¬submitTask}
+@notes::tasks/10-submit-wording/notes.md{Requirements 13 items confirmed;Analysis;Inventory;Code Organization approved}
 @lastClosed::09-mcp-sdk-v2{j-close 2026-10-11;merged→main 64966fe;pushed;history.md §2026-10-11}
+
+[FEATURE10]
+©User>decided::
+- gates in JSON←"models cheated on a one-word verdict;a JSON per item forces real checks"
+- CROSS-CHECK→GREEN-GATE{closes GREEN;before VERIFY};RE-VERIFY gone;program computes verdict;¬passed/failed
+- VERIFY keys c1..cN←successItems{parser already splits `- [ ]` lines;parsePlan was joining them}
+- 3 compiler fixes in{unsupported operator→compile error;all var declarators;&&/|| short-circuit}
+- verification layers::TS type-check+Node run on CVM platform→same scenarios real VM{transcripts equal}→automated MCP run in run-all-tests.sh{user:"tests our VM"}→real run by Claude on a real plan(cvm-dbg)+user's plan 07 on local model
+@blocks::01 unsupported-operators|02 all-declarators|03 short-circuit|04 uplan-builder|05 program-test-harness|06 planexecutor-gates|07 prompt-wording|08 mcp-run
+@order::06←03+04+05;07←06;08←05+06+07
+!gateRedToday::ast-grep TODO×5{block 01 removes}+shellcheck×4{block 08 removes}
+?out::plugin-move fixes{user mentioned,¬specified};release of new cvm-server;runtime-error-before-CC→prompt(vm.ts)
+
+[SETUP2026-12-18]
+✓.ai-agent submodule removed→plugin dev@ai-agent 2.32.16{commit 6976d36}
+✓git-crypt+.00-secrets/{de14d5e};!user must save git-crypt.key in password manager then shred it{file ignored,in repo root}
+✓j-settings.md rewritten{8f10f58;@set-version 2.32.16;gate=nx typecheck+lint,shellcheck,ast-grep _shared+shell;tests nx+vitest --bail=1}
+✓CLAUDE.md::THE USER block{programmer;Italian}+MB autoload imports
+!main::3 setup commits local only{¬pushed to origin/main;they are on origin via the feature branch}
 
 [RELEASED]
 ✓cvm-server@3.0.0::2026-10-11 via PR #13 main→production→CI verify green(Actions v7,e2e 64/64)→user merge→CD release.yml(OIDC,provenance,sigstore logIndex 3204776013)→npm latest=3.0.0{deps @modelcontextprotocol/server ^2.3.1,zod ^4.2.0;engines node>=22}
@@ -29,7 +49,7 @@
 §disttag::next=2.1.0 left as is(user 2026-10-11);all installs use latest;CD moves next on the first pre-release('-' version)
 §node18::cvm-server 3.0.0 runs on Node 18 too(only EBADENGINE warnings) but declares >=22
 §typecheck::always --skip-nx-cache(cache once hid a failing typecheck)
-§lsai::warm defining file(lsai_outline)before name lookups;@cvm/types logger is a Proxy(not spyable);reopen TS workspace after Claude restart
+§lsai::2026-12-18 only a JavaScript workspace was open→TS symbols SymbolNotFound{open TS workspace first};warm defining file(lsai_outline)before name lookups;@cvm/types logger is a Proxy(not spyable);reopen TS workspace after Claude restart
 §build::types/app vite externals must include pino/fs/path,else pino browser build logs to STDOUT(breaks MCP stdio)
 §process::never pkill -f with broad patterns(killed cvm-dbg)
 §sdkv2::zod 3 with SDK v2 compiles but fails at first tools/list;serveStdio may call the factory more than once per connection and starts the transport without awaiting it

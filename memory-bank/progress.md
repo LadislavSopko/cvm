@@ -1,7 +1,15 @@
 §MBEL:5.0
 
 [STATUS]
-@state::IDLE
+@state::PLAN
+
+[ACTIVE]
+⚡10-submit-wording{2026-12-18;issue #14;tasks/10-submit-wording/}
+✓LISTEN+BRAINSTORM+ANALYZE+INVENTORY+PROPOSE
+✓PLAN{plan.md 8 blocks;/dev:j-review-plan approved after 3 fixes;c7099a9 pushed}
+?DEVELOP::0/8{/dev:j-cvm-exec-plan tasks/10-submit-wording/plan.md}
+?acceptance::real run by Claude via cvm-dbg on a real plan;user's plan 07 run on local model{before/after,count pushes}
+?CLOSE::/dev:j-close{@gate-final incl. e2e}
 
 [COMPLETED]
 >09-mcp-sdk-v2✓{2026-10-10→closed2026-10-11;plan.md 4/4;merged→main 64966fe;tests 1258+e2e 64/64 modern+64/64 legacy Node22;released cvm-server@3.0.0 2026-10-11 via CD;tasks/09-mcp-sdk-v2/}
