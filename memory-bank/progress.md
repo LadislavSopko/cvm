@@ -4,7 +4,7 @@
 @state::IDLE
 
 [ACTIVE]
-(none)
+⚡release-3.1.0{2026-12-19;PR #15 main→production https://github.com/LadislavSopko/cvm/pull/15;CI running;merge by user→CD publishes 3.1.0 latest;then §release steps}
 
 [COMPLETED]
 >10-submit-wording✓{2026-12-18→closed2026-12-19;plan.md 8/8+81 scenarios;merged→main 6bc96d0;tests 1427+e2e 67/67 Node22;cvm-server 3.1.0 ready,release pending;tasks/10-submit-wording/}
