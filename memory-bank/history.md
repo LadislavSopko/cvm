@@ -526,3 +526,5 @@ E·tests::block-scoping{try/catch unsupported}→rewrite to CVM function-scope s
 ✓acceptance::user ran on ~/open-code-test with 3.1.0-local.1→ok
 ⚡CLOSE::/dev:j-close{version 3.1.0+CHANGELOG;@gate-final incl. e2e}
 ?out::plugin-move fixes{user mentioned,¬specified};release of new cvm-server;runtime-error-before-CC→prompt(vm.ts)
+⚡release-3.1.0{2026-12-19;PR #15 main→production https://github.com/LadislavSopko/cvm/pull/15;CI running;merge by user→CD publishes 3.1.0 latest;then §release steps}
+?release::cvm-server 3.1.0 on main→/dev:j-release(PR main→production,CI,user merge,CD)→then §release steps+`claude mcp remove cvm -s local` in ~/open-code-test(distro Ai);ai-agent#41 statusline fix ideally same time

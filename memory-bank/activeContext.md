@@ -10,9 +10,10 @@
 >nx::Nx Console prompt blocked every nx command(no TTY)→user chose no auto-install 2026-12-19(preference in home)
 ?out::plugin-move fixes{user mentioned,¬specified};runtime-error-before-CC→prompt(vm.ts)
 ✓git-crypt+.00-secrets/{de14d5e};!user must save git-crypt.key in password manager then shred it{file ignored,in repo root}
-?release::cvm-server 3.1.0 on main→/dev:j-release(PR main→production,CI,user merge,CD)→then §release steps+`claude mcp remove cvm -s local` in ~/open-code-test(distro Ai);ai-agent#41 statusline fix ideally same time
+?postRelease::invalidate Nexus npm-proxy+npm-group→rm ~/.npm/_npx/<dir with cvm-server>→/mcp cvm Reconnect;~/open-code-test(distro Ai):`claude mcp remove cvm -s local`;ai-agent#41 statusline fix
 
 [RELEASED]
+✓cvm-server@3.1.0::2026-12-19 via PR #15 main→production→CI verify green→user merge 549b85b→CD release.yml(provenance,sigstore logIndex 4490235190)→npm latest=3.1.0(visible on npmjs ~3 min after publish)
 ✓cvm-server@3.0.0::2026-10-11 via PR #13 main→production→CI verify green(Actions v7,e2e 64/64)→user merge→CD release.yml(OIDC,provenance,sigstore logIndex 3204776013)→npm latest=3.0.0{deps @modelcontextprotocol/server ^2.3.1,zod ^4.2.0;engines node>=22}
   ↳verified::cvm MCP(npx cvm-server@latest via Nexus)=3.0.0(server_info,load/start/getTask/submitTask,2-step delete);cvm-dbg(local dist)=3.0.0;Claude Code negotiates 2025 era
   ↳npm takes ~3-4 min after publish before the version is visible(registry+CDN)
