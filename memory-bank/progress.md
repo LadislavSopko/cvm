@@ -18,7 +18,8 @@
 ✓07-planexecutor-prompt-wording{7 tests;mcp-server 217}
 ✓08-planexecutor-mcp-run{e2e-outcome 4 tests(5 cases);integration 72;e2e 66/66 incl. 12-planexecutor×2}
 ?acceptance::real run by Claude via cvm-dbg on a real plan;user's plan 07 run on local model{before/after,count pushes}
-?CLOSE::/dev:j-close{@gate-final incl. e2e}
+✓acceptance::user ran on ~/open-code-test with 3.1.0-local.1→ok
+⚡CLOSE::/dev:j-close{version 3.1.0+CHANGELOG;@gate-final incl. e2e}
 
 [COMPLETED]
 >09-mcp-sdk-v2✓{2026-10-10→closed2026-10-11;plan.md 4/4;merged→main 64966fe;tests 1258+e2e 64/64 modern+64/64 legacy Node22;released cvm-server@3.0.0 2026-10-11 via CD;tasks/09-mcp-sdk-v2/}

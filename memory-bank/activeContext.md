@@ -1,7 +1,7 @@
 §MBEL:5.0
 
 [STATUS]
-@state::DEVELOP{execution run-10-submit-wording;plan re-reviewed 2026-12-18(Node run dropped,e2e kept in 03)}
+@state::CLOSE{/dev:j-close 2026-12-19;cvm-server 3.1.0 on branch(package.json+CHANGELOG+repo-config.spec);acceptance run on ~/open-code-test(distro Ai) with tgz 3.1.0-local.1 via claude mcp local scope→user:"sembra che va bene"}
 @feature::10-submit-wording
 @branch::feature/10-submit-wording{pushed}
 @plan::tasks/10-submit-wording/plan.md{tddab;8 blocks;parsePlan valid;.cvm/uplan.json=this plan,previous→uplan.json.bak}
@@ -29,6 +29,8 @@
 >block03✓::&&/|| short-circuit{<a> STORE tmp LOAD tmp JUMP_IF_FALSE|TRUE L1 <b> JUMP L2 L1:LOAD tmp L2:};AND/OR opcodes+handlers kept for stored bytecode;e2e 64/64
 >block02✓::variable-statement.ts loops every declarator{as for-statement.ts}
 !lint::repo has ~150 eslint warnings(no-explicit-any,pre-existing,¬declared in mission);touched files kept at 0
+>statusline::ai-agent statusline.py reads v1 log lines→wrong phase with 3.1.0;spec tasks/10-submit-wording/statusline-spec.md→issue LadislavSopko/ai-agent#41{V2 detected by successItems in uplan.json}
+>nx::Nx Console prompt blocked every nx command(no TTY)→user chose no auto-install 2026-12-19(preference in home)
 ?out::plugin-move fixes{user mentioned,¬specified};release of new cvm-server;runtime-error-before-CC→prompt(vm.ts)
 
 [SETUP2026-12-18]

@@ -118,15 +118,15 @@ describe('repository configuration', () => {
     expect(JSON.parse(read('package.json')).devDependencies['@modelcontextprotocol/client']).toBe('^2.3.1');
   });
 
-  it('apps/cvm-server/package.json version is 3.0.0', () => {
-    expect(JSON.parse(read('apps/cvm-server/package.json')).version).toBe('3.0.0');
+  it('apps/cvm-server/package.json version is 3.1.0', () => {
+    expect(JSON.parse(read('apps/cvm-server/package.json')).version).toBe('3.1.0');
   });
 
-  it('the CHANGELOG starts with a 3.0.0 entry mentioning @modelcontextprotocol/server, zod 4 and protocol 2026-07-28', () => {
+  it('the CHANGELOG starts with a 3.1.0 entry mentioning GREEN-GATE, the operators now refused and parsePlan again', () => {
     const changelog = read('apps/cvm-server/CHANGELOG.md');
-    expect(changelog.startsWith('## 3.0.0')).toBe(true);
+    expect(changelog.startsWith('## 3.1.0')).toBe(true);
     const entry = changelog.split('\n## ')[0];
-    for (const term of ['@modelcontextprotocol/server', 'zod 4', '2026-07-28']) {
+    for (const term of ['GREEN-GATE', '`??`', 'parsePlan', '#14']) {
       expect(entry, term).toContain(term);
     }
   });
