@@ -1,0 +1,22 @@
+id: no-sql-string-concat-typescript
+language: typescript
+severity: error
+message: "No SQL built by string concatenation or template interpolation; use parameterized queries (placeholders + bound params)."
+# typescript-senior.md "Injection Prevention". Two shapes of the same defect: a string with an SQL
+# keyword joined with `+`, and a template literal with an SQL keyword and a `${...}` substitution —
+# the form the senior's own wrong example shows. A template literal with no substitution is a
+# constant and is fine.
+# A statement, not a word: `SELECT … FROM`, `INSERT INTO`, `UPDATE <table> SET`, `DELETE FROM`. A message
+# that says "update" or "delete" is not SQL. A query split so that its literal piece holds no such
+# structure is not found.
+rule:
+  any:
+    - pattern: $SQL + $VAR
+    - kind: template_string
+      regex: "(?i)\\b(select\\b[\\s\\S]*\\bfrom|insert\\s+into|update\\s+[\\w.\\[\\]\"`]+\\s+set|delete\\s+from)\\b"
+      has:
+        kind: template_substitution
+constraints:
+  SQL:
+    kind: string
+    regex: "(?i)\\b(select\\b[\\s\\S]*\\bfrom|insert\\s+into|update\\s+[\\w.\\[\\]\"`]+\\s+set|delete\\s+from)\\b"

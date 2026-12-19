@@ -2,8 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## MEMORY BANK
-Read memory-bank/README.md for instructions on which files to read and when.
+# THE USER — READ FIRST
+
+**Talk to the user in Italian.** Every answer, question (AskUserQuestion included), summary and
+explanation is in Italian. Code, identifiers and commit messages stay as the project writes them.
+
+**The user is a programmer.** Nothing more than what this file and the project's rules say.
 
 ## What is CVM and Why It Matters
 
@@ -107,27 +111,6 @@ This allows us to evolve CVM to handle more complex tasks, knowing that Claude w
 
 # CODING & INTERACTION NOTES
 
-## Collaboration Rules
-
-When working with Claude Code on this project, follow these operational modes and context rules:
-
-### Operational Modes
-
-1. **PLAN Mode**
-   - PLAN is "thinking" mode, where Claude discusses implementation details and plans 
-   - Default starting mode for all interactions
-   - Used for discussing implementation details without making code changes
-   - Claude will print `# Mode: PLAN` at the beginning of each response
-   - Outputs relevant portions of the plan based on current context level
-   - If action is requested, Claude will remind you to approve the plan first
-
-2. **ACT Mode**
-   - Only activated when the user explicitly types `ACT`
-   - Used for making actual code changes based on the approved plan
-   - Claude will print `# Mode: ACT` at the beginning of each response
-   - Automatically returns to PLAN mode after each response
-   - Can be manually returned to PLAN mode by typing `PLAN`
-
 ## Memory Bank - Critical System
 
 The Memory Bank is Claude's ONLY connection to the project between sessions. Without it, Claude starts completely fresh with zero knowledge of the project.
@@ -139,49 +122,6 @@ The Memory Bank is Claude's ONLY connection to the project between sessions. Wit
    - FIRST: Reads `memory-bank/README.md` to understand Memory Bank structure
    - THEN: Reads ALL Memory Bank files to understand current project state
    - FINALLY: Updates relevant files and returns to PLAN mode
-
-### Important Rules
-
-- Claude MUST read memory-bank/README.md first, then ALL Memory Bank files at start of EVERY task
-- Memory Bank is the single source of truth - overrides any other documentation
-- See memory-bank/README.md for complete Memory Bank documentation
-
-### Additional Notes
-
-- Use ./tmp directory for temporary scripts to keep production code clean
-- Memory Bank files can reference each other and build on each other
-- Additional context files can be created for complex features
-
-## Code & Communication Standards
-
-### Code Standards
-- Use MCP tools for all database and search operations:
-  - `mcp__mongodb__` for MongoDB operations
-  - `mcp__sequential-thinking__` for complex analysis
-- NO code comments unless explicitly requested
-- NO commit message disclaimers or emojis
-- Check lint/typecheck before completing tasks
-
-### Git/GitHub Rules
-- Commits are allowed as part of normal workflow (e.g. TDDAB block commits during `/j-cvm-exec-plan` autonomous execution) without asking for confirmation each time
-- Pushing and creating PRs still require explicit user request
-- Never force-push, rewrite published history, or skip hooks (`--no-verify`) without explicit request
-- Follow the commit guidelines in default instructions
-
-### Task Management
-- Use TodoWrite/TodoRead tools for complex multi-step tasks
-- Mark todos as completed immediately when done
-- Helps track progress and ensures nothing is forgotten
-
-### Communication Rules
-- Use `file_path:line_number` format for code references
-- No unnecessary preamble or postamble
-- Prefer editing existing files over creating new ones
-
-### MCP Server Usage
-- Use `mcp` command to check MCP server status
-- Always use MCP tools instead of direct database connections
-- MCP tools provide better error handling and consistency
 
 ### Code Navigation
 - Use `mcp__lsai__*` tools for navigating THIS project's code (search symbols, usages, callers, callees, hierarchy, impact analysis, outline, diagnostics)
@@ -212,11 +152,23 @@ Always check the project's README for localized information before working on it
 
 - `mb` or `update memory bank` - Trigger Memory Bank update
 - `mcp` - Check MCP server status
-- `ACT` - Switch to ACT mode for code changes
-- `PLAN` - Return to PLAN mode (default)
 
-## Common Abbreviations
+## Secrets (git-crypt)
 
-- **TDDAB** - Test Driven Development Atomic Block (a self-contained unit of functionality with tests)
-- **BTLT** - Build, TypeCheck, Lint, Test (the four verification steps for code quality)
-- NEVER USE SYNC TEST tool in vs-mcp
+Secrets live in `.00-secrets/`, transparently encrypted with git-crypt: plaintext in your working
+tree, encrypted in git. Put EVERY secret there — nothing secret goes elsewhere (only exceptions:
+personal/per-developer files, the git-crypt key itself, and the API keys the project owner chose to keep in the MCP configuration (`.mcp.json`, `opencode.jsonc` or `opencode.json`)).
+
+- New machine / fresh clone: run `git-crypt unlock <key>` (key from your password manager) BEFORE
+  building or running anything — otherwise `.00-secrets/` files are unreadable (still encrypted).
+- The git-crypt key is the ONLY backup → keep it in a password manager.
+- Runbook: `docs/git-encryption.md` · non-violable rules: `docs/SECURITY.md`.
+
+## Memory Bank — stato reale (AUTO-LOADED)
+@memory-bank/README.md
+@memory-bank/productContext.md
+@memory-bank/systemPatterns.md
+@memory-bank/techContext.md
+@memory-bank/activeContext.md
+@memory-bank/progress.md
+MB was READEN!

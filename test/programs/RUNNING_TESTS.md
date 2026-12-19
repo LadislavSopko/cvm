@@ -73,6 +73,26 @@ cd test/integration
 npx tsx mcp-test-client.ts ../programs/01-basics/variables-and-output.ts
 ```
 
+### Plan mode
+
+With `--plan=<plan.md>` the client runs the real planexecutor on a plan instead of a program:
+it removes `.cvm/uplan-progress.json`, calls `parsePlan` on the plan, loads the built-in
+program with `loadFile` and `filePath: "@planexecutor"`, then answers every task as a model
+that does each task would — `done`, or the JSON template of a gate with every value `true`
+(`createPlanCC` of `packages/mcp-server/src/lib/testing/plan-cc.ts`). A rejected plan or a task
+the client cannot read ends the run with exit code 1. `run-all-tests.sh` runs the two sample
+plans of `test/programs/tddab/` this way, in its `12-planexecutor` section:
+
+```bash
+cd test/integration
+npx tsx mcp-test-client.ts --plan=../programs/tddab/sample-plan.md
+```
+
+With `--scenario=<name>|all` the client runs the planexecutor scenarios (wrong, malformed and
+skipped answers at each gate) and checks the phases of every run:
+`bash test/programs/run-plan-scenarios.sh`. What they cover and how to add one:
+[tddab/README.md](tddab/README.md).
+
 ## Common CC Response Patterns
 
 Some tests require specific CC responses:

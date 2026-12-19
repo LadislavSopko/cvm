@@ -1,6 +1,8 @@
-/// <reference no-default-lib="true"/>
 declare function CC(prompt: string): string;
-declare var fs: any;
+declare var fs: { readFile(path: string): string | null; writeFile(path: string, content: string): boolean };
+declare var console: { log(message: string): void };
+interface UplanBlock { id: string; title: string; intro: string; red: string; redItems: string[]; redKeys: string[]; success: string; successItems: string[]; planRef: string; }
+interface Uplan { type?: 'tddab' | 'step' | null; mission: string; sourceFile: string; sourceFiles?: string[]; blocks: UplanBlock[]; }
 
 function main() {
   var raw = fs.readFile(".cvm/uplan.json");
@@ -8,17 +10,30 @@ function main() {
     console.log("ERROR: Cannot read .cvm/uplan.json — run parsePlan first");
     return;
   }
-  var data = JSON.parse(raw);
+  var data: Uplan = JSON.parse(raw);
   var mission = data.mission;
   var blocks = data.blocks;
+  var itemsMissing = false;
+  var ii = 0;
+  while (ii < blocks.length) {
+    if (blocks[ii].successItems === undefined || blocks[ii].redItems === undefined) {
+      itemsMissing = true;
+    }
+    ii = ii + 1;
+  }
+  if (itemsMissing) {
+    console.log("ERROR: .cvm/uplan.json has no items — run parsePlan again");
+    return;
+  }
   var sourceFile = data.sourceFile;
   var sourceFiles = data.sourceFiles;
 
+  var endDone = "This task ends with one submitTask call whose result is the single word done. Text you write in the chat is not the result. ";
+  var endJson = "This task ends with one submitTask call whose result is the completed JSON object. Text you write in the chat is not the result. ";
   var submitDone = " Submit ONLY one word: done.";
-  var submitTest = " Do all checking in your tool calls. Submit ONLY one word: passed or failed.";
-  var submitJson = " Do all checking in your tool calls. Submit ONLY the completed JSON as your cvm_submitTask result, never as a chat message.";
+  var submitJson = " Do all checking in your tool calls. Submit ONLY the completed JSON as your submitTask result, never as a chat message.";
   var scopeFocused = " TEST SCOPE: run ONLY the tests you are writing or touching now (single test file or test-name filter), not the whole suite.";
-  var scopeBlock = " TEST SCOPE: run the tests of the project(s)/package(s) this block touches, not the whole suite; the full suite runs once at FINAL REVIEW.";
+  var scopeBlock = " TEST SCOPE: run the tests of the project(s)/package(s) this block touches, not the whole suite. Commands the success criteria name are run as written, the Regression line included; the scope rule applies to tests you choose yourself.";
   var toolsReminder = " Use Read, Edit, Write, Bash and code navigation tools (LSAI, vs-mcp, xmp4) for file operations, commands and code inspection.";
 
   var planType = data.type;
@@ -74,63 +89,164 @@ function main() {
     console.log("");
     console.log("=== Block " + progress + ": " + block.id + " - " + block.title + " ===");
 
+    var verifyKeys: string[] = [];
+    var verifyList = "";
+    var vi = 0;
+    while (vi < block.successItems.length) {
+      verifyKeys.push("c" + (vi + 1));
+      verifyList = verifyList + " c" + (vi + 1) + ": " + block.successItems[vi];
+      vi = vi + 1;
+    }
+
     if (planType === "step") {
 
-      CC(missionCtx + "EXECUTE [" + progress + "] step " + block.id + ": " + block.title + ". " +
-        "CONTEXT: " + block.intro + " " +
+      CC(endDone + "EXECUTE [" + progress + "] step " + block.id + ": " + block.title + ". " +
+        missionCtx + "CONTEXT: " + block.intro + " " +
         "ACTIONS TO PERFORM: " + block.red + " " +
         block.planRef + toolsReminder + scopeFocused + submitDone);
 
       console.log("EXECUTE done for " + block.id);
 
-      var stepResult = CC("VERIFY [" + progress + "] step " + block.id + ": " + block.title + ". " +
-        "MANDATORY: For EACH criterion below, verify against actual state. " +
-        "Output CHECKLIST with [x]/[ ] and evidence. COUNT: X/Y. " +
-        "SUCCESS CRITERIA: " + block.success + " " +
-        "Respond passed ONLY if ALL are [x]. If ANY is [ ], respond failed." + toolsReminder + scopeBlock + submitTest);
-
-      console.log("VERIFY result for " + block.id + ": " + stepResult);
-
-      var stepPassed = stepResult.toLowerCase().startsWith("passed");
-      var stepFix = 0;
-      while (!stepPassed) {
-        stepFix = stepFix + 1;
-        console.log("Fix attempt " + stepFix + " for " + block.id);
-
-        CC("FIX [" + progress + "] step " + block.id + " (attempt " + stepFix + "). " +
-          "Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
-          "ACTIONS: " + block.red + " " +
-          "CRITERIA: " + block.success + " " +
-          block.planRef + toolsReminder + scopeFocused + submitDone);
-
-        stepResult = CC("RE-VERIFY [" + progress + "] step " + block.id + " (after fix " + stepFix + "). " +
-          "MANDATORY: For EACH criterion, verify against actual state. " +
-          "Output CHECKLIST with [x]/[ ] and evidence. COUNT: X/Y. " +
-          "SUCCESS CRITERIA: " + block.success + " " +
-          "Respond passed ONLY if ALL are [x]." + toolsReminder + scopeBlock + submitTest);
-
-        console.log("RE-VERIFY result for " + block.id + ": " + stepResult);
-        stepPassed = stepResult.toLowerCase().startsWith("passed");
+      var gateKeys: string[] = verifyKeys;
+      var gateItems: string[] = block.successItems;
+      var gateTemplate = "{";
+      var gk = 0;
+      while (gk < gateKeys.length) {
+        if (gk > 0) {
+          gateTemplate = gateTemplate + ", ";
+        }
+        gateTemplate = gateTemplate + "\"" + gateKeys[gk] + "\": null";
+        gk = gk + 1;
       }
+      gateTemplate = gateTemplate + "}";
+      var gateAttempt = 0;
+      var gateFix = 0;
+      var gateProblem = "";
+      var gatePassed = false;
+      while (!gatePassed) {
+        gateAttempt = gateAttempt + 1;
+        var gateAnswer = CC(endJson + "VERIFY [" + progress + "] step " + block.id + ": " + block.title + " " + "(attempt " + gateAttempt + "). " +
+          (gateProblem !== "" ? "Your previous answer was not accepted: " + gateProblem + ". " : "") +
+          "For EACH criterion below, check it against the actual state: run the commands it names and read the code with code navigation tools. " +
+          "A criterion you did not check because an earlier one failed is false. " +
+          "SUCCESS CRITERIA:" + verifyList + " " +
+          "Complete this JSON — set each value to true (the criterion holds) or false (it does not): " + gateTemplate + toolsReminder + scopeBlock + submitJson);
+        var gateOpens: number[] = [];
+        var gateCloses: number[] = [];
+        var gc = 0;
+        while (gc < gateAnswer.length) {
+          if (gateAnswer.charAt(gc) === "{") {
+            gateOpens.push(gc);
+          } else if (gateAnswer.charAt(gc) === "}") {
+            gateCloses.push(gc);
+          }
+          gc = gc + 1;
+        }
+        var gateCandidates: Record<string, unknown>[] = [];
+        var gateFrom = 0;
+        var go = 0;
+        while (go < gateOpens.length) {
+          if (gateOpens[go] >= gateFrom) {
+            var gx = gateCloses.length - 1;
+            var gateObject: Record<string, unknown> | null = null;
+            while (gx >= 0 && gateObject === null && gateCloses[gx] > gateOpens[go]) {
+              gateObject = JSON.parse(gateAnswer.substring(gateOpens[go], gateCloses[gx] + 1));
+              if (gateObject === null) {
+                gx = gx - 1;
+              }
+            }
+            if (gateObject !== null) {
+              gateFrom = gateCloses[gx] + 1;
+              var gateHasKey = false;
+              var gh = 0;
+              while (gh < gateKeys.length) {
+                if (gateObject[gateKeys[gh]] !== undefined) {
+                  gateHasKey = true;
+                }
+                gh = gh + 1;
+              }
+              if (gateHasKey) {
+                gateCandidates.push(gateObject);
+              }
+            }
+          }
+          go = go + 1;
+        }
+        var gateAnswers: Record<string, unknown>[] = [];
+        var gq = 0;
+        while (gq < gateCandidates.length) {
+          var gateFilled = false;
+          var gv = 0;
+          while (gv < gateKeys.length) {
+            var gateCandidateValue = gateCandidates[gq][gateKeys[gv]];
+            if (gateCandidateValue !== undefined && gateCandidateValue !== null) {
+              gateFilled = true;
+            }
+            gv = gv + 1;
+          }
+          if (gateFilled || gateCandidates.length === 1) {
+            gateAnswers.push(gateCandidates[gq]);
+          }
+          gq = gq + 1;
+        }
+        var gateResult: Record<string, unknown> | null = null;
+        gateProblem = "";
+        var gateFailed: string[] = [];
+        if (gateAnswers.length === 0) {
+          gateProblem = "no JSON object with the keys of the template found in your answer";
+        } else if (gateAnswers.length > 1) {
+          gateProblem = "more than one JSON object with the keys of the template found in your answer: send exactly one";
+        } else {
+          gateResult = gateAnswers[0];
+          var gi = 0;
+          while (gi < gateKeys.length) {
+            var gateValue = gateResult[gateKeys[gi]];
+            if (gateValue !== true && gateValue !== false) {
+              gateProblem = gateProblem + " " + gateKeys[gi];
+            } else if (gateValue === false) {
+              gateFailed.push(gateItems[gi]);
+            }
+            gi = gi + 1;
+          }
+          if (gateProblem !== "") {
+            gateProblem = "these keys are missing or not true/false:" + gateProblem;
+          }
+        }
+        if (gateProblem === "") {
+          if (gateFailed.length === 0) {
+            gatePassed = true;
+          } else {
+            gateFix = gateFix + 1;
+            console.log("VERIFY failed for " + block.id + ", fix " + gateFix);
+            CC(endDone + "FIX [" + progress + "] step " + block.id + " (verify fix " + gateFix + "). " +
+              "These items failed: " + gateFailed.join(" | ") + ". " +
+              "Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
+              block.planRef + toolsReminder + scopeFocused + submitDone);
+          }
+        } else {
+          console.log("VERIFY answer not accepted for " + block.id + ": " + gateProblem);
+        }
+      }
+      console.log("VERIFY passed for " + block.id);
 
-      CC("UPDATE MEMORY BANK [" + progress + "] step " + block.id + ": " + block.title + ". " +
+      CC(endDone + "UPDATE MEMORY BANK [" + progress + "] step " + block.id + ": " + block.title + ". " +
         "Update memory-bank/activeContext.md and memory-bank/progress.md with what was completed in this block." + toolsReminder + submitDone);
 
-      CC("COMMIT [" + progress + "] step " + block.id + ": " + block.title + ". " +
+      CC(endDone + "COMMIT [" + progress + "] step " + block.id + ": " + block.title + ". " +
         "All criteria verified. " +
         "Git add and commit with message: chore: " + block.title + "." + submitDone);
 
     } else {
 
-      CC(missionCtx + "RED PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
-        "CONTEXT: " + block.intro + " " +
+      CC(endDone + "RED PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
+        missionCtx + "CONTEXT: " + block.intro + " " +
         "Write ONLY the failing tests listed below. Do NOT implement any production code yet. " +
         "TESTS TO WRITE: " + block.red + " " +
         block.planRef + toolsReminder + scopeFocused + submitDone);
 
       console.log("RED done for " + block.id);
 
-      CC("GREEN PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
+      CC(endDone + "GREEN PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
         "Implement the minimum code to make all failing tests pass. " +
         "IMPORTANT: Read the plan file for implementation details and reference code: " + block.planRef + " " +
         "CONTEXT: " + block.intro + " " +
@@ -138,145 +254,253 @@ function main() {
 
       console.log("GREEN done for " + block.id);
 
-      var verifyPrompt = "VERIFY PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
-        "MANDATORY: For EACH criterion below, use code navigation tools to verify against actual code. " +
-        "Output this EXACT format before responding: " +
-        "CHECKLIST: (one line per criterion with [x] or [ ] and file:line evidence) " +
-        "COUNT: X/Y passed. " +
-        "SUCCESS CRITERIA: " + block.success + " " +
-        "Respond passed ONLY if ALL criteria are [x]. If ANY is [ ], respond failed." + toolsReminder + scopeBlock + submitTest;
-
-      var testResult = CC(verifyPrompt);
-      console.log("VERIFY result for " + block.id + ": " + testResult);
-
-      var testPassed = testResult.toLowerCase().startsWith("passed");
-      var fixAttempt = 0;
-      while (!testPassed) {
-        fixAttempt = fixAttempt + 1;
-        console.log("Fix attempt " + fixAttempt + " for " + block.id);
-
-        CC("FIX PHASE [" + progress + "] block " + block.id + " (attempt " + fixAttempt + "). " +
-          "Tests or criteria failed. Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
-          "CRITERIA THAT MUST PASS: " + block.success + " " +
-          "TESTS REQUIRED: " + block.red + " " +
-          block.planRef + toolsReminder + scopeFocused + submitDone);
-
-        testResult = CC("RE-VERIFY [" + progress + "] block " + block.id + " (after fix " + fixAttempt + "). " +
-          "MANDATORY: For EACH criterion, use code navigation tools to verify against actual code. " +
-          "Output CHECKLIST with [x]/[ ] and evidence. COUNT: X/Y. " +
-          "SUCCESS CRITERIA: " + block.success + " " +
-          "Respond passed ONLY if ALL are [x]." + toolsReminder + scopeBlock + submitTest);
-
-        console.log("RE-VERIFY result for " + block.id + ": " + testResult);
-        testPassed = testResult.toLowerCase().startsWith("passed");
-      }
-
-      var redKeys = block.redKeys;
-      var jsonTemplate = "{";
-      var ki = 0;
-      while (ki < redKeys.length) {
-        if (ki > 0) {
-          jsonTemplate = jsonTemplate + ", ";
+      var gateKeys: string[] = block.redKeys;
+      var gateItems: string[] = block.redItems;
+      var gateTemplate = "{";
+      var gk = 0;
+      while (gk < gateKeys.length) {
+        if (gk > 0) {
+          gateTemplate = gateTemplate + ", ";
         }
-        jsonTemplate = jsonTemplate + "\"" + redKeys[ki] + "\": null";
-        ki = ki + 1;
+        gateTemplate = gateTemplate + "\"" + gateKeys[gk] + "\": null";
+        gk = gk + 1;
       }
-      jsonTemplate = jsonTemplate + "}";
-
-      var crossCheckResponse = CC("CROSS-CHECK [" + progress + "] block " + block.id + ". " +
-        "Use code navigation tools to verify EACH test exists in actual test file(s). " +
-        "REQUIRED TESTS: " + block.red + " " +
-        "Complete this JSON — set each value to true (test exists) or false (missing): " +
-        jsonTemplate + toolsReminder + submitJson);
-
-      var checkResults = null;
-      var crossCheckValid = false;
-      while (!crossCheckValid) {
-        var jsStart = crossCheckResponse.indexOf("{");
-        var jsEnd = crossCheckResponse.lastIndexOf("}");
-        checkResults = null;
-        if (jsStart >= 0 && jsEnd > jsStart) {
-          checkResults = JSON.parse(crossCheckResponse.substring(jsStart, jsEnd + 1));
+      gateTemplate = gateTemplate + "}";
+      var gateAttempt = 0;
+      var gateFix = 0;
+      var gateProblem = "";
+      var gatePassed = false;
+      while (!gatePassed) {
+        gateAttempt = gateAttempt + 1;
+        var gateAnswer = CC(endJson + "GREEN-GATE [" + progress + "] block " + block.id + " " + "(attempt " + gateAttempt + "). " +
+          (gateProblem !== "" ? "Your previous answer was not accepted: " + gateProblem + ". " : "") +
+          "For EACH test below: find it in the actual test file(s) and run it. " +
+          "REQUIRED TESTS: " + block.red + " " +
+          "Complete this JSON — set each value to true (the test exists and passes) or false (missing or failing): " + gateTemplate + toolsReminder + scopeFocused + submitJson);
+        var gateOpens: number[] = [];
+        var gateCloses: number[] = [];
+        var gc = 0;
+        while (gc < gateAnswer.length) {
+          if (gateAnswer.charAt(gc) === "{") {
+            gateOpens.push(gc);
+          } else if (gateAnswer.charAt(gc) === "}") {
+            gateCloses.push(gc);
+          }
+          gc = gc + 1;
         }
-
-        var ccProblem = "";
-        if (checkResults === null) {
-          ccProblem = "no valid JSON object found in your answer";
-        } else {
-          var vk = 0;
-          while (vk < redKeys.length) {
-            var ccValue = checkResults[redKeys[vk]];
-            if (ccValue !== true && ccValue !== false) {
-              ccProblem = ccProblem + " " + redKeys[vk];
+        var gateCandidates: Record<string, unknown>[] = [];
+        var gateFrom = 0;
+        var go = 0;
+        while (go < gateOpens.length) {
+          if (gateOpens[go] >= gateFrom) {
+            var gx = gateCloses.length - 1;
+            var gateObject: Record<string, unknown> | null = null;
+            while (gx >= 0 && gateObject === null && gateCloses[gx] > gateOpens[go]) {
+              gateObject = JSON.parse(gateAnswer.substring(gateOpens[go], gateCloses[gx] + 1));
+              if (gateObject === null) {
+                gx = gx - 1;
+              }
             }
-            vk = vk + 1;
+            if (gateObject !== null) {
+              gateFrom = gateCloses[gx] + 1;
+              var gateHasKey = false;
+              var gh = 0;
+              while (gh < gateKeys.length) {
+                if (gateObject[gateKeys[gh]] !== undefined) {
+                  gateHasKey = true;
+                }
+                gh = gh + 1;
+              }
+              if (gateHasKey) {
+                gateCandidates.push(gateObject);
+              }
+            }
           }
-          if (ccProblem !== "") {
-            ccProblem = "these keys are missing or not true/false:" + ccProblem;
-          }
+          go = go + 1;
         }
-
-        if (ccProblem === "") {
-          crossCheckValid = true;
+        var gateAnswers: Record<string, unknown>[] = [];
+        var gq = 0;
+        while (gq < gateCandidates.length) {
+          var gateFilled = false;
+          var gv = 0;
+          while (gv < gateKeys.length) {
+            var gateCandidateValue = gateCandidates[gq][gateKeys[gv]];
+            if (gateCandidateValue !== undefined && gateCandidateValue !== null) {
+              gateFilled = true;
+            }
+            gv = gv + 1;
+          }
+          if (gateFilled || gateCandidates.length === 1) {
+            gateAnswers.push(gateCandidates[gq]);
+          }
+          gq = gq + 1;
+        }
+        var gateResult: Record<string, unknown> | null = null;
+        gateProblem = "";
+        var gateFailed: string[] = [];
+        if (gateAnswers.length === 0) {
+          gateProblem = "no JSON object with the keys of the template found in your answer";
+        } else if (gateAnswers.length > 1) {
+          gateProblem = "more than one JSON object with the keys of the template found in your answer: send exactly one";
         } else {
-          console.log("CROSS-CHECK invalid for " + block.id + ": " + ccProblem);
-          crossCheckResponse = CC("CROSS-CHECK RETRY [" + progress + "] block " + block.id + ". " +
-            "Your previous answer was not accepted: " + ccProblem + ". " +
-            "Every key must be set to true (test exists) or false (missing). " +
-            "Complete this JSON: " + jsonTemplate + submitJson);
+          gateResult = gateAnswers[0];
+          var gi = 0;
+          while (gi < gateKeys.length) {
+            var gateValue = gateResult[gateKeys[gi]];
+            if (gateValue !== true && gateValue !== false) {
+              gateProblem = gateProblem + " " + gateKeys[gi];
+            } else if (gateValue === false) {
+              gateFailed.push(gateItems[gi]);
+            }
+            gi = gi + 1;
+          }
+          if (gateProblem !== "") {
+            gateProblem = "these keys are missing or not true/false:" + gateProblem;
+          }
+        }
+        if (gateProblem === "") {
+          if (gateFailed.length === 0) {
+            gatePassed = true;
+          } else {
+            gateFix = gateFix + 1;
+            console.log("GREEN-GATE failed for " + block.id + ", fix " + gateFix);
+            CC(endDone + "FIX PHASE [" + progress + "] block " + block.id + " (green-gate fix " + gateFix + "). " +
+              "These items failed: " + gateFailed.join(" | ") + ". " +
+              "Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
+              block.planRef + toolsReminder + scopeFocused + submitDone);
+          }
+        } else {
+          console.log("GREEN-GATE answer not accepted for " + block.id + ": " + gateProblem);
         }
       }
+      console.log("GREEN-GATE passed for " + block.id);
 
-      var crossCheckPassed = true;
-      var pk = 0;
-      while (pk < redKeys.length) {
-        if (checkResults[redKeys[pk]] === false) {
-          crossCheckPassed = false;
+      var gateKeys: string[] = verifyKeys;
+      var gateItems: string[] = block.successItems;
+      var gateTemplate = "{";
+      var gk = 0;
+      while (gk < gateKeys.length) {
+        if (gk > 0) {
+          gateTemplate = gateTemplate + ", ";
         }
-        pk = pk + 1;
+        gateTemplate = gateTemplate + "\"" + gateKeys[gk] + "\": null";
+        gk = gk + 1;
       }
-      console.log("CROSS-CHECK result for " + block.id + ": " + crossCheckResponse + " passed=" + crossCheckPassed);
-
-      if (crossCheckPassed === false) {
-        fixAttempt = fixAttempt + 1;
-        console.log("CROSS-CHECK failed, fix attempt " + fixAttempt + " for " + block.id);
-
-        CC("FIX PHASE [" + progress + "] block " + block.id + " (cross-check fix " + fixAttempt + "). " +
-          "Cross-check found missing tests. Apply Protocol D: identify exactly which tests are missing, add them. " +
-          "TESTS REQUIRED: " + block.red + " " +
-          "CRITERIA: " + block.success + " " +
-          block.planRef + toolsReminder + scopeFocused + submitDone);
-
-        var ccResult = CC("RE-VERIFY [" + progress + "] block " + block.id + " (after cross-check fix). " +
-          "MANDATORY: For EACH criterion, use code navigation tools to verify against actual code. " +
-          "Output CHECKLIST with [x]/[ ] and evidence. COUNT: X/Y. " +
-          "SUCCESS CRITERIA: " + block.success + " " +
-          "Respond passed ONLY if ALL are [x]." + toolsReminder + scopeBlock + submitTest);
-        var ccPassed = ccResult.toLowerCase().startsWith("passed");
-
-        while (!ccPassed) {
-          fixAttempt = fixAttempt + 1;
-          console.log("CROSS-CHECK re-verify failed, fix attempt " + fixAttempt + " for " + block.id);
-
-          CC("FIX PHASE [" + progress + "] block " + block.id + " (cross-check fix " + fixAttempt + "). " +
-            "Cross-check found missing tests. Apply Protocol D: identify exactly which tests are missing, add them. " +
-            "TESTS REQUIRED: " + block.red + " " +
-            "CRITERIA: " + block.success + " " +
-            block.planRef + toolsReminder + scopeFocused + submitDone);
-
-          ccResult = CC("RE-VERIFY [" + progress + "] block " + block.id + " (after cross-check fix " + fixAttempt + "). " +
-            "MANDATORY: For EACH criterion, use code navigation tools to verify against actual code. " +
-            "Output CHECKLIST with [x]/[ ] and evidence. COUNT: X/Y. " +
-            "SUCCESS CRITERIA: " + block.success + " " +
-            "Respond passed ONLY if ALL are [x]." + toolsReminder + scopeBlock + submitTest);
-          ccPassed = ccResult.toLowerCase().startsWith("passed");
+      gateTemplate = gateTemplate + "}";
+      var gateAttempt = 0;
+      var gateFix = 0;
+      var gateProblem = "";
+      var gatePassed = false;
+      while (!gatePassed) {
+        gateAttempt = gateAttempt + 1;
+        var gateAnswer = CC(endJson + "VERIFY PHASE [" + progress + "] block " + block.id + ": " + block.title + " " + "(attempt " + gateAttempt + "). " +
+          (gateProblem !== "" ? "Your previous answer was not accepted: " + gateProblem + ". " : "") +
+          "For EACH criterion below, check it against the actual state: run the commands it names and read the code with code navigation tools. " +
+          "A criterion you did not check because an earlier one failed is false. " +
+          "SUCCESS CRITERIA:" + verifyList + " " +
+          "Complete this JSON — set each value to true (the criterion holds) or false (it does not): " + gateTemplate + toolsReminder + scopeBlock + submitJson);
+        var gateOpens: number[] = [];
+        var gateCloses: number[] = [];
+        var gc = 0;
+        while (gc < gateAnswer.length) {
+          if (gateAnswer.charAt(gc) === "{") {
+            gateOpens.push(gc);
+          } else if (gateAnswer.charAt(gc) === "}") {
+            gateCloses.push(gc);
+          }
+          gc = gc + 1;
+        }
+        var gateCandidates: Record<string, unknown>[] = [];
+        var gateFrom = 0;
+        var go = 0;
+        while (go < gateOpens.length) {
+          if (gateOpens[go] >= gateFrom) {
+            var gx = gateCloses.length - 1;
+            var gateObject: Record<string, unknown> | null = null;
+            while (gx >= 0 && gateObject === null && gateCloses[gx] > gateOpens[go]) {
+              gateObject = JSON.parse(gateAnswer.substring(gateOpens[go], gateCloses[gx] + 1));
+              if (gateObject === null) {
+                gx = gx - 1;
+              }
+            }
+            if (gateObject !== null) {
+              gateFrom = gateCloses[gx] + 1;
+              var gateHasKey = false;
+              var gh = 0;
+              while (gh < gateKeys.length) {
+                if (gateObject[gateKeys[gh]] !== undefined) {
+                  gateHasKey = true;
+                }
+                gh = gh + 1;
+              }
+              if (gateHasKey) {
+                gateCandidates.push(gateObject);
+              }
+            }
+          }
+          go = go + 1;
+        }
+        var gateAnswers: Record<string, unknown>[] = [];
+        var gq = 0;
+        while (gq < gateCandidates.length) {
+          var gateFilled = false;
+          var gv = 0;
+          while (gv < gateKeys.length) {
+            var gateCandidateValue = gateCandidates[gq][gateKeys[gv]];
+            if (gateCandidateValue !== undefined && gateCandidateValue !== null) {
+              gateFilled = true;
+            }
+            gv = gv + 1;
+          }
+          if (gateFilled || gateCandidates.length === 1) {
+            gateAnswers.push(gateCandidates[gq]);
+          }
+          gq = gq + 1;
+        }
+        var gateResult: Record<string, unknown> | null = null;
+        gateProblem = "";
+        var gateFailed: string[] = [];
+        if (gateAnswers.length === 0) {
+          gateProblem = "no JSON object with the keys of the template found in your answer";
+        } else if (gateAnswers.length > 1) {
+          gateProblem = "more than one JSON object with the keys of the template found in your answer: send exactly one";
+        } else {
+          gateResult = gateAnswers[0];
+          var gi = 0;
+          while (gi < gateKeys.length) {
+            var gateValue = gateResult[gateKeys[gi]];
+            if (gateValue !== true && gateValue !== false) {
+              gateProblem = gateProblem + " " + gateKeys[gi];
+            } else if (gateValue === false) {
+              gateFailed.push(gateItems[gi]);
+            }
+            gi = gi + 1;
+          }
+          if (gateProblem !== "") {
+            gateProblem = "these keys are missing or not true/false:" + gateProblem;
+          }
+        }
+        if (gateProblem === "") {
+          if (gateFailed.length === 0) {
+            gatePassed = true;
+          } else {
+            gateFix = gateFix + 1;
+            console.log("VERIFY failed for " + block.id + ", fix " + gateFix);
+            CC(endDone + "FIX PHASE [" + progress + "] block " + block.id + " (verify fix " + gateFix + "). " +
+              "These items failed: " + gateFailed.join(" | ") + ". " +
+              "Apply Protocol D: quote exact error, isolate location, one hypothesis, one fix, verify. " +
+              block.planRef + toolsReminder + scopeFocused + submitDone);
+          }
+        } else {
+          console.log("VERIFY answer not accepted for " + block.id + ": " + gateProblem);
         }
       }
+      console.log("VERIFY passed for " + block.id);
 
-      CC("UPDATE MEMORY BANK [" + progress + "] block " + block.id + ": " + block.title + ". " +
+      CC(endDone + "UPDATE MEMORY BANK [" + progress + "] block " + block.id + ": " + block.title + ". " +
         "Update memory-bank/activeContext.md and memory-bank/progress.md with what was completed in this block." + toolsReminder + submitDone);
 
-      CC("COMMIT PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
+      CC(endDone + "COMMIT PHASE [" + progress + "] block " + block.id + ": " + block.title + ". " +
         "All tests pass and all criteria verified. " +
         "Git add and commit with message: feat: " + block.title + "." + submitDone);
 
@@ -293,9 +517,8 @@ function main() {
   console.log("=== ALL " + completedBlocks.length + " BLOCKS COMPLETED ===");
   console.log("Completed: " + JSON.stringify(completedBlocks));
 
-  CC("FINAL REVIEW: All " + completedBlocks.length + " blocks are done. " +
-    "Run a final full test suite to confirm no regressions. " +
-    "Report the final status." + toolsReminder + submitDone);
+  CC(endDone + "FINAL REVIEW: All " + completedBlocks.length + " blocks are done. " + missionCtx +
+    "Run once the final commands the PROJECT CONTEXT names under Commands; if it names none, run the full test suite. Fix what fails." + toolsReminder + submitDone);
 
   console.log("TDDAB execution complete.");
 }

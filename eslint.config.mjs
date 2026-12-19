@@ -9,7 +9,6 @@ export default tseslint.config(
       '.nx/**',
       'tmp/**',
       'test/programs/**',
-      '.ai-agent/**',
       'wwwroot/**',
       'docs/**',
       'tasks/**',

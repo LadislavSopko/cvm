@@ -1,0 +1,21 @@
+id: no-sql-string-concat-csharp
+language: csharp
+severity: error
+message: "No SQL built by string concatenation; use parameterized queries (placeholders + bound params)."
+# Scope: PRODUCTION code only. A test that interpolates TABLE and COLUMN identifiers into
+# information_schema / pg_catalog probes has no parameterized rewrite — SQL cannot parameterize an
+# identifier. The injection risk this rule exists for lives in the request path, not in a schema
+# assertion against a throwaway test database.
+ignores:
+  - "**/*.test/**"
+  - "**/*.Test/**"
+# A statement, not a word: `SELECT … FROM`, `INSERT INTO`, `UPDATE <table> SET`, `DELETE FROM`. A message
+# that says "update" or "delete" is not SQL. A query split so that its literal piece holds no such
+# structure is not found.
+rule:
+  kind: binary_expression
+  pattern: $SQL + $VAR
+constraints:
+  SQL:
+    kind: string_literal
+    regex: "(?i)\\b(select\\b[\\s\\S]*\\bfrom|insert\\s+into|update\\s+[\\w.\\[\\]\"`]+\\s+set|delete\\s+from)\\b"

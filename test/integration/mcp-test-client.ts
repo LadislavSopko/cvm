@@ -1,17 +1,61 @@
 #!/usr/bin/env node
 /**
  * MCP test client for CVM using the official SDK
+ *
+ * Three modes (see test/programs/RUNNING_TESTS.md and test/programs/tddab/README.md):
+ * - <program.ts> [answers…]   a CVM program, answered with the fixed list
+ * - --plan=<plan.md>          the real planexecutor on a plan, answered as a model that does every task
+ * - --scenario=<name>|all     the planexecutor scenarios of plan-scenarios.ts, each checked against its phases
  */
 
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { readFileSync, mkdirSync, existsSync } from 'fs';
+import { readFileSync, rmSync } from 'fs';
 import { join } from 'path';
-import { parseClientArgs, decideOutcome, defaultSandboxPath, Outcome } from '../../packages/integration/src/e2e-outcome.js';
+import { parseClientArgs, decideOutcome, defaultSandboxPath, ClientArgs, Outcome } from '../../packages/integration/src/e2e-outcome.js';
+import { createPlanCC } from '../../packages/mcp-server/src/lib/testing/plan-cc.js';
+import { SCENARIO_PLAN_DIR, checkScenario, findScenarios, type PlanScenario } from '../../packages/mcp-server/src/lib/testing/plan-scenarios.js';
+
+const PROGRESS_PATH = '.cvm/uplan-progress.json';
+// the client runs from test/integration
+const SCENARIO_PLANS = join('../..', SCENARIO_PLAN_DIR);
+
+type NextAnswer = (taskText: string) => string;
+
+interface Loaded {
+  planError?: string;
+  loadError?: string;
+}
+
+interface Run {
+  executionId: string;
+  finalText: string;
+  prompts: string[];
+  startError?: string;
+  taskError?: string;
+}
+
+// the text of the first content item of a tool result
+const firstText = (content: unknown): string => {
+  const first: unknown = Array.isArray(content) ? content[0] : undefined;
+  return typeof first === 'object' && first !== null && 'text' in first && typeof first.text === 'string' ? first.text : '';
+};
+
+// the answers of a plain program: the next of the fixed list
+const answersFromList = (responses: string[]): NextAnswer => {
+  let responseIndex = 0;
+  return () => {
+    if (responseIndex >= responses.length) {
+      throw new Error('No more responses available for CC prompt');
+    }
+    return responses[responseIndex++];
+  };
+};
 
 class CVMMcpTestClient {
   private client: Client;
   private transport: StdioClientTransport;
+  private runs = 0;
 
   constructor() {
     const clientOptions = process.env.CVM_E2E_PROTOCOL === 'legacy' ? {} : { versionNegotiation: { mode: 'auto' as const } };
@@ -37,107 +81,156 @@ class CVMMcpTestClient {
     console.log(`✓ Connected to CVM server\n✓ Protocol era: ${this.client.getProtocolEra()} (${this.client.getNegotiatedProtocolVersion()})\n`);
   }
 
-  async runTest(programPath: string, responses: string[], expectError?: string): Promise<Outcome> {
-    console.log('=== CVM MCP Test Client ===\n');
+  private async textOf(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
+    const result = await this.client.callTool({ name, arguments: args });
+    const text = firstText(result.content);
+    return { text, isError: result.isError === true || text.startsWith('Error:') };
+  }
 
-    try {
-      // Load program
-      const source = readFileSync(programPath, 'utf-8');
-      const programId = 'test-' + Date.now();
-      
-      console.log(`Loading program: ${programPath}`);
-      const loadResult = await this.client.callTool({
-        name: 'load',
-        arguments: { programId, source }
-      });
-      const loadText = (loadResult.content as any)[0].text as string;
-      if (loadResult.isError || loadText.startsWith('Error:')) {
-        console.error('✗ Program load failed:', loadText);
-        return decideOutcome({ loadError: loadText, finalText: '', outputFound: false, expectError });
-      }
-      console.log('✓ Program loaded:', loadText);
-      console.log();
+  private nextId(prefix: string): string {
+    this.runs = this.runs + 1;
+    return `${prefix}-${Date.now()}-${this.runs}`;
+  }
 
-      // Start execution
-      const executionId = 'exec-' + Date.now();
-      console.log(`Starting execution: ${executionId}`);
-      const startResult = await this.client.callTool({
-        name: 'start',
-        arguments: { programId, executionId }
-      });
-      const startText = (startResult.content as any)[0].text as string;
-      if (startResult.isError || startText.startsWith('Error:')) {
-        console.error('✗ Execution start failed:', startText);
-        return decideOutcome({ startError: startText, finalText: '', outputFound: false, expectError });
-      }
-      console.log('✓ Execution started:', startText);
-      console.log();
+  private async loadProgram(programPath: string, programId: string): Promise<Loaded> {
+    console.log(`Loading program: ${programPath}`);
+    const load = await this.textOf('load', { programId, source: readFileSync(programPath, 'utf-8') });
+    if (load.isError) {
+      console.error('✗ Program load failed:', load.text);
+      return { loadError: load.text };
+    }
+    console.log('✓ Program loaded:', load.text, '\n');
+    return {};
+  }
 
-      // Process CC calls
-      let responseIndex = 0;
-      let done = false;
-      let finalText = '';
+  // the real planexecutor on a plan, from a clean progress file
+  private async loadPlan(planPath: string, programId: string, log: boolean): Promise<Loaded> {
+    rmSync(PROGRESS_PATH, { force: true });
+    const parsed = await this.textOf('parsePlan', { filePath: planPath });
+    if (parsed.isError) {
+      console.error('✗ Plan rejected:', parsed.text);
+      return { planError: parsed.text };
+    }
+    const load = await this.textOf('loadFile', { programId, filePath: '@planexecutor' });
+    if (load.isError) {
+      console.error('✗ Program load failed:', load.text);
+      return { loadError: load.text };
+    }
+    if (log) {
+      console.log(`✓ Plan parsed: ${planPath}\n✓ Program loaded: ${load.text}\n`);
+    }
+    return {};
+  }
 
-      while (!done) {
-        const taskResult = await this.client.callTool({
-          name: 'getTask',
-          arguments: { executionId }
-        });
-        
-        const taskText = (taskResult.content as any)[0].text;
-
-        if (taskText === 'Execution completed' || taskText.startsWith('Execution completed with result:')) {
+  // start an execution and answer each task until it ends
+  private async execute(programId: string, nextAnswer: NextAnswer, log: boolean): Promise<Run> {
+    const executionId = this.nextId('exec');
+    const start = await this.textOf('start', { programId, executionId });
+    if (start.isError) {
+      console.error('✗ Execution start failed:', start.text);
+      return { executionId, finalText: '', prompts: [], startError: start.text };
+    }
+    if (log) {
+      console.log('✓ Execution started:', start.text, '\n');
+    }
+    const prompts: string[] = [];
+    for (;;) {
+      const taskText = (await this.textOf('getTask', { executionId })).text;
+      if (taskText === 'Execution completed' || taskText.startsWith('Execution completed with result:')) {
+        if (log) {
           console.log('✓ Execution completed successfully!\n');
-          finalText = taskText;
-          done = true;
-        } else if (taskText.startsWith('Error:')) {
-          console.error('✗ Execution error:', taskText);
-          finalText = taskText;
-          done = true;
-        } else {
-          // Must be a CC prompt
-          console.log(`CC Prompt: "${taskText}"`);
-          
-          if (responseIndex >= responses.length) {
-            throw new Error('No more responses available for CC prompt');
-          }
-
-          const response = responses[responseIndex++];
-          console.log(`Responding: "${response}"`);
-          
-          const submitResult = await this.client.callTool({
-            name: 'submitTask',
-            arguments: { executionId, result: response }
-          });
-          console.log('✓ Response submitted:', (submitResult.content as any)[0].text);
-          console.log();
         }
+        return { executionId, finalText: taskText, prompts };
       }
-
-      // Check output file in test/integration/.cvm/outputs/
-      const outputPath = join(process.cwd(), '.cvm/outputs', `${executionId}.output`);
-      console.log(`Checking output file: ${outputPath}`);
-      
-      // Give it a moment to write
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      let outputFound = false;
+      if (taskText.startsWith('Error:')) {
+        console.error('✗ Execution error:', taskText);
+        return { executionId, finalText: taskText, prompts };
+      }
+      prompts.push(taskText);
+      let response: string;
       try {
-        const output = readFileSync(outputPath, 'utf-8');
-        outputFound = true;
-        console.log('\n=== Program Output ===');
-        console.log(output);
-        console.log('===================\n');
-        console.log('✓ Output file verified!');
-      } catch {
-        console.log('(no output file: program printed nothing)');
+        response = nextAnswer(taskText);
+      } catch (err) {
+        const taskError = err instanceof Error ? err.message : String(err);
+        console.error('✗ Task error:', taskError);
+        return { executionId, finalText: taskText, prompts, taskError };
       }
+      const submitted = await this.textOf('submitTask', { executionId, result: response });
+      if (log) {
+        console.log(`CC Prompt: "${taskText}"\nResponding: "${response}"\n✓ Response submitted: ${submitted.text}\n`);
+      }
+    }
+  }
 
-      return decideOutcome({ finalText, outputFound, expectError });
+  private async outputFound(executionId: string): Promise<boolean> {
+    // Check output file in test/integration/.cvm/outputs/
+    const outputPath = join(process.cwd(), '.cvm/outputs', `${executionId}.output`);
+    console.log(`Checking output file: ${outputPath}`);
+    // Give it a moment to write
+    await new Promise(resolve => setTimeout(resolve, 500));
+    try {
+      const output = readFileSync(outputPath, 'utf-8');
+      console.log(`\n=== Program Output ===\n${output}\n===================\n\n✓ Output file verified!`);
+      return true;
+    } catch {
+      console.log('(no output file: program printed nothing)');
+      return false;
+    }
+  }
 
+  async runTest({ programPath, responses, expectError, planPath, scenario }: ClientArgs): Promise<Outcome> {
+    console.log('=== CVM MCP Test Client ===\n');
+    try {
+      if (scenario !== undefined) {
+        return await this.runScenarios(scenario);
+      }
+      const programId = this.nextId('test');
+      const loaded = planPath !== undefined
+        ? await this.loadPlan(planPath, programId, true)
+        : await this.loadProgram(programPath ?? '', programId);
+      if (loaded.planError !== undefined || loaded.loadError !== undefined) {
+        return decideOutcome({ ...loaded, finalText: '', outputFound: false, expectError });
+      }
+      const run = await this.execute(programId, planPath !== undefined ? createPlanCC() : answersFromList(responses), true);
+      if (run.startError !== undefined || run.taskError !== undefined) {
+        return decideOutcome({ startError: run.startError, taskError: run.taskError, finalText: run.finalText, outputFound: false, expectError });
+      }
+      return decideOutcome({ finalText: run.finalText, outputFound: await this.outputFound(run.executionId), expectError });
     } finally {
       await this.cleanup();
     }
+  }
+
+  // each scenario: the planexecutor on its plan, answered by its override, prompts checked against its phases;
+  // the run stops at the first scenario that fails (testing-principles 6.3)
+  private async runScenarios(name: string): Promise<Outcome> {
+    const scenarios = findScenarios(name);
+    if (scenarios.length === 0) {
+      return decideOutcome({ scenarioError: `no scenario named "${name}"`, finalText: '', outputFound: false });
+    }
+    for (const scenario of scenarios) {
+      const problem = await this.scenarioProblem(scenario);
+      if (problem !== undefined) {
+        console.log(`✗ ${scenario.name} — ${problem}`);
+        return decideOutcome({ scenarioError: `${scenario.name}: ${problem}`, finalText: '', outputFound: false });
+      }
+      console.log(`✓ ${scenario.name}`);
+    }
+    console.log(`\nScenarios: ${scenarios.length}/${scenarios.length} passed`);
+    return decideOutcome({ finalText: 'Execution completed', outputFound: true });
+  }
+
+  // what is wrong with one scenario's run; undefined when its prompts are as it says
+  private async scenarioProblem(scenario: PlanScenario): Promise<string | undefined> {
+    const programId = this.nextId('scenario');
+    const loaded = await this.loadPlan(join(SCENARIO_PLANS, scenario.plan), programId, false);
+    const loadProblem = loaded.planError ?? loaded.loadError;
+    if (loadProblem !== undefined) {
+      return loadProblem;
+    }
+    const run = await this.execute(programId, createPlanCC(scenario.override), false);
+    return run.startError ?? run.taskError ??
+      (run.finalText.startsWith('Error:') ? run.finalText : checkScenario(scenario, run.prompts));
   }
 
   async cleanup(): Promise<void> {
@@ -147,20 +240,20 @@ class CVMMcpTestClient {
 }
 
 // Run test if called directly
-const args = process.argv.slice(2);
+const clientArgs = parseClientArgs(process.argv.slice(2));
 
-if (args.length < 1) {
+if (clientArgs.programPath === undefined && clientArgs.planPath === undefined && clientArgs.scenario === undefined) {
   console.error('Usage: mcp-test-client.ts <program.ts> [response1] [response2] ...');
+  console.error('       mcp-test-client.ts --plan=<plan.md>');
+  console.error('       mcp-test-client.ts --scenario=<name>|all');
   console.error('Example: mcp-test-client.ts test.ts "Alice" "25"');
   process.exit(1);
 }
 
-const { programPath, responses, expectError } = parseClientArgs(args);
-
 const client = new CVMMcpTestClient();
 
 client.connect()
-  .then(() => client.runTest(programPath, responses, expectError))
+  .then(() => client.runTest(clientArgs))
   .then((outcome) => {
     console.log(`${outcome.exitCode === 0 ? '✓' : '✗'} Outcome: ${outcome.reason}`);
     process.exit(outcome.exitCode);

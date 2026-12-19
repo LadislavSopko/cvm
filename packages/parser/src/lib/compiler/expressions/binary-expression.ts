@@ -5,67 +5,69 @@ import * as ts from 'typescript';
 import { OpCode } from '../../bytecode.js';
 import { ExpressionVisitor } from '../visitor-types.js';
 
+const ASSIGNMENT_IN_EXPRESSION = 'Assignment inside an expression is not supported: write it as its own statement';
+const UNSUPPORTED_OPERATOR = 'Unsupported operator: ';
+
+const BINARY_OPCODES: Partial<Record<ts.SyntaxKind, OpCode>> = {
+  [ts.SyntaxKind.PlusToken]: OpCode.ADD, // the VM decides number or string at run time
+  [ts.SyntaxKind.MinusToken]: OpCode.SUB,
+  [ts.SyntaxKind.AsteriskToken]: OpCode.MUL,
+  [ts.SyntaxKind.SlashToken]: OpCode.DIV,
+  [ts.SyntaxKind.PercentToken]: OpCode.MOD,
+  [ts.SyntaxKind.EqualsEqualsToken]: OpCode.EQ,
+  [ts.SyntaxKind.ExclamationEqualsToken]: OpCode.NEQ,
+  [ts.SyntaxKind.LessThanToken]: OpCode.LT,
+  [ts.SyntaxKind.GreaterThanToken]: OpCode.GT,
+  [ts.SyntaxKind.LessThanEqualsToken]: OpCode.LTE,
+  [ts.SyntaxKind.GreaterThanEqualsToken]: OpCode.GTE,
+  [ts.SyntaxKind.EqualsEqualsEqualsToken]: OpCode.EQ_STRICT,
+  [ts.SyntaxKind.ExclamationEqualsEqualsToken]: OpCode.NEQ_STRICT,
+};
+
+// && skips its right operand when the left one is falsy, || when it is truthy
+const SHORT_CIRCUIT_JUMPS: Partial<Record<ts.SyntaxKind, OpCode>> = {
+  [ts.SyntaxKind.AmpersandAmpersandToken]: OpCode.JUMP_IF_FALSE,
+  [ts.SyntaxKind.BarBarToken]: OpCode.JUMP_IF_TRUE,
+};
+
+const isAssignment = (kind: ts.SyntaxKind): boolean =>
+  kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
+
 export const compileBinaryExpression: ExpressionVisitor<ts.BinaryExpression> = (
   node,
   state,
-  { compileExpression }
+  { compileExpression, reportError }
 ) => {
   const operator = node.operatorToken.kind;
-  
-  // Compile left and right operands
+
+  // a && b:  <a> STORE t  LOAD t  JUMP_IF_FALSE L1  <b>  JUMP L2  L1: LOAD t  L2:
+  // a || b:  the same with JUMP_IF_TRUE. The jump pops the value it tests, so L1 loads it again.
+  const skipJump = SHORT_CIRCUIT_JUMPS[operator];
+  if (skipJump !== undefined) {
+    const leftValue = state.generateTempVar();
+    compileExpression(node.left);
+    state.emit(OpCode.STORE, leftValue);
+    state.emit(OpCode.LOAD, leftValue);
+    const toLeft = state.emit(skipJump, -1);
+    compileExpression(node.right);
+    const toEnd = state.emit(OpCode.JUMP, -1);
+    state.patchJump(toLeft, state.currentAddress());
+    state.emit(OpCode.LOAD, leftValue);
+    state.patchJump(toEnd, state.currentAddress());
+    return;
+  }
+
+  const opcode = BINARY_OPCODES[operator];
+
+  // refused before the operands are compiled, so no bytecode is emitted for the node
+  if (opcode === undefined) {
+    if (isAssignment(operator)) {
+      return reportError(node, ASSIGNMENT_IN_EXPRESSION);
+    }
+    return reportError(node, UNSUPPORTED_OPERATOR + ts.tokenToString(operator));
+  }
+
   compileExpression(node.left);
   compileExpression(node.right);
-  
-  // Emit appropriate opcode based on operator
-  switch (operator) {
-    case ts.SyntaxKind.PlusToken:
-      // Always emit ADD - let VM decide at runtime
-      state.emit(OpCode.ADD);
-      break;
-    case ts.SyntaxKind.MinusToken:
-      state.emit(OpCode.SUB);
-      break;
-    case ts.SyntaxKind.AsteriskToken:
-      state.emit(OpCode.MUL);
-      break;
-    case ts.SyntaxKind.SlashToken:
-      state.emit(OpCode.DIV);
-      break;
-    case ts.SyntaxKind.PercentToken:
-      state.emit(OpCode.MOD);
-      break;
-    case ts.SyntaxKind.EqualsEqualsToken:
-      state.emit(OpCode.EQ);
-      break;
-    case ts.SyntaxKind.ExclamationEqualsToken:
-      state.emit(OpCode.NEQ);
-      break;
-    case ts.SyntaxKind.LessThanToken:
-      state.emit(OpCode.LT);
-      break;
-    case ts.SyntaxKind.GreaterThanToken:
-      state.emit(OpCode.GT);
-      break;
-    case ts.SyntaxKind.LessThanEqualsToken:
-      state.emit(OpCode.LTE);
-      break;
-    case ts.SyntaxKind.GreaterThanEqualsToken:
-      state.emit(OpCode.GTE);
-      break;
-    case ts.SyntaxKind.EqualsEqualsEqualsToken:
-      state.emit(OpCode.EQ_STRICT);
-      break;
-    case ts.SyntaxKind.ExclamationEqualsEqualsToken:
-      state.emit(OpCode.NEQ_STRICT);
-      break;
-    case ts.SyntaxKind.AmpersandAmpersandToken:
-      state.emit(OpCode.AND);
-      break;
-    case ts.SyntaxKind.BarBarToken:
-      state.emit(OpCode.OR);
-      break;
-    default:
-      // Other binary operators not yet implemented
-      break;
-  }
+  state.emit(opcode);
 };

@@ -1,3 +1,22 @@
+## 3.1.0 (2026-12-19)
+
+### 🚀 Changed
+
+- **planexecutor:** GREEN and VERIFY are closed by gates the program judges: GREEN-GATE (one `true`/`false` per test of the block) after GREEN, and VERIFY (one per success criterion, keys `c1`…`cN`). An answer the program cannot read is asked again with the reason; an item `false` gets a FIX naming the failed items, then the same gate. CROSS-CHECK and RE-VERIFY are gone. TDDAB: RED → GREEN → GREEN-GATE → VERIFY → MEMORY BANK → COMMIT; step: EXECUTE → VERIFY → MEMORY BANK → COMMIT (fixes [#14](https://github.com/LadislavSopko/cvm/issues/14)).
+- **planexecutor:** every prompt opens with how the task ends (one `submitTask` call, with `done` or the JSON) and closes with the call to make, so agents no longer end their turn without submitting; FINAL REVIEW runs the plan's final commands once.
+- **planexecutor:** a gate answer is read from the top-level JSON objects of the text: code fences, prose around it, braces in the prose and the template echoed first are accepted; two different answers are asked again.
+- **plan parser:** `.cvm/uplan.json` blocks carry `redItems` and `successItems`. A plan parsed by 3.0.0 must be parsed again (`parsePlan`): the planexecutor stops with an error on a block without them.
+
+### 🩹 Fixed
+
+- **compiler:** operators the VM does not implement are compile errors instead of being compiled wrong in silence: `??`, `in`, the bitwise operators, `**`, `~`, an assignment inside an expression (a `for` header included), and `++`/`--` on anything but a variable. A program that used them no longer compiles.
+- **compiler:** every declarator of a `var`/`let`/`const` statement is compiled (`let a = 1, b = 2`), not only the first.
+- **compiler:** `&&` and `||` short-circuit as in TypeScript: the right side runs only when needed, and the result is the deciding operand.
+
+### 🧪 Tests
+
+- **e2e:** the real planexecutor runs through MCP (`mcp-test-client --plan=`), and 81 scenarios — right, malformed and skipped answers at each gate — run in the VM and through MCP (`--scenario=`, `test/programs/run-plan-scenarios.sh`).
+
 ## 3.0.0 (2026-10-10)
 
 ### 🚀 Changed

@@ -1,0 +1,11 @@
+{
+  "//": "CVM programs: the platform is CC, fs, console and JSON, declared in each program; no DOM, no Node types. Same options as typeCheckProgram (packages/mcp-server/src/lib/testing/plan-run.ts).",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "noEmit": true
+  },
+  "include": ["*.ts"]
+}

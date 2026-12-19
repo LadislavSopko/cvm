@@ -74,9 +74,9 @@ describe('Compiler - Undefined', () => {
     const pushUndefined = bytecode.find(i => i.op === OpCode.PUSH_UNDEFINED);
     expect(pushUndefined).toBeTruthy();
     
-    // Should have OR operation
-    const or = bytecode.find(i => i.op === OpCode.OR);
-    expect(or).toBeTruthy();
+    // || short-circuits: a JUMP_IF_TRUE, no OR opcode
+    expect(bytecode.some(i => i.op === OpCode.JUMP_IF_TRUE)).toBe(true);
+    expect(bytecode.some(i => i.op === OpCode.OR)).toBe(false);
   });
 
   it('should handle typeof undefined', () => {

@@ -317,6 +317,34 @@ Simple service.
       expect(uplan.blocks[1].planRef).toContain('02-services.md');
     });
 
+    it.each([
+      {
+        kind: 'single-file',
+        writePlan: async () => planFile,
+        successItems: ['greet function exists', 'all tests pass'],
+        redItems: ['greet("World") returns "Hello, World!"', 'greet("") returns "Hello, !"'],
+      },
+      {
+        kind: 'multi-file',
+        writePlan: async () => {
+          const indexFile = join(testDir, 'index.md');
+          await writeFile(indexFile, indexContent);
+          await writeFile(join(testDir, '01-models.md'), modelsContent);
+          await writeFile(join(testDir, '02-services.md'), servicesContent);
+          return indexFile;
+        },
+        successItems: ['model created'],
+        redItems: ['model exists'],
+      },
+    ])('should write successItems and redItems in the uplan.json of a $kind plan', async ({ writePlan, successItems, redItems }) => {
+      await transport.callTool('parsePlan', { filePath: await writePlan() });
+
+      const uplan = JSON.parse(await readFile(join(dataDir, 'uplan.json'), 'utf-8'));
+
+      expect(uplan.blocks[0].successItems).toEqual(successItems);
+      expect(uplan.blocks[0].redItems).toEqual(redItems);
+    });
+
     it('should return error for missing sub-file', async () => {
       const indexFile = join(testDir, 'index.md');
       await writeFile(indexFile, indexContent);

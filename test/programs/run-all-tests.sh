@@ -29,8 +29,10 @@ run_test() {
     TOTAL=$((TOTAL + 1))
     
     # Extract test name from path
-    local test_name=$(basename "$test_file" .ts)
-    local category=$(basename $(dirname "$test_file"))
+    local test_name
+    local category
+    test_name=$(basename -- "$test_file" .ts)
+    category=$(basename -- "$(dirname -- "$test_file")")
     
     echo -e "\n${YELLOW}[$category]${NC} Running: $test_name"
     echo -e "\n[$category] $test_name" >> $RESULTS_LOG
@@ -183,6 +185,13 @@ run_test "../programs/11-tddab/planexecutor-missing.ts"
 run_test "../programs/11-tddab/planexecutor-resume.ts" "done" "done" "done" "passed" "done" "done"
 # planexecutor-full-resume-cycle: first run (1 block), verify progress, second run (resume + 2 blocks)
 run_test "../programs/11-tddab/planexecutor-full-resume-cycle.ts" "done" "done" "done" "passed" "done" "done" "done" "done" "passed" "done" "done" "done" "passed" "done" "done"
+
+echo -e "\n${YELLOW}=== 12-planexecutor ===${NC}"
+# The real planexecutor, through parsePlan, loadFile @planexecutor, getTask and submitTask
+run_test "--plan=../programs/tddab/sample-plan.md"
+run_test "--plan=../programs/tddab/sample-step-plan.md"
+# Every scenario of packages/mcp-server/src/lib/testing/plan-scenarios.ts (test/programs/tddab/README.md)
+run_test "--scenario=all"
 
 # Summary
 echo -e "\n${YELLOW}======================================${NC}"

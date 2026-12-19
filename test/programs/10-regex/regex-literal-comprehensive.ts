@@ -60,7 +60,7 @@ function main() {
   var nonCapturingGroup = /(?:non-capturing)/;
   console.log("✓ Non-capturing group: " + nonCapturingGroup.source);
   
-  // Real-world TODO orchestration examples
+  // Real-world to-do orchestration examples
   console.log("\n--- Real-World TODO Examples ---");
   
   // File extension detection
