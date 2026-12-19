@@ -44,8 +44,8 @@ bash test/programs/run-plan-scenarios.sh            # all of them (builds first)
 bash test/programs/run-plan-scenarios.sh "GREEN-GATE: asks again after the word passed"   # one, by name
 ```
 
-The MCP run prints one line per scenario (`✓` or `✗` with what differs) and ends with
-`Scenarios: N/N passed`; it exits 1 if any fails. `run-all-tests.sh` runs all of them as the entry
+The MCP run prints one line per scenario and ends with `Scenarios: N/N passed`. It stops at the
+first scenario that fails, prints it with `✗` and what differs, and exits 1; fix it and run again. `run-all-tests.sh` runs all of them as the entry
 `--scenario=all` of its `12-planexecutor` section.
 
 ## Add a scenario

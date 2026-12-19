@@ -14,7 +14,7 @@ import { readFileSync, rmSync } from 'fs';
 import { join } from 'path';
 import { parseClientArgs, decideOutcome, defaultSandboxPath, ClientArgs, Outcome } from '../../packages/integration/src/e2e-outcome.js';
 import { createPlanCC } from '../../packages/mcp-server/src/lib/testing/plan-cc.js';
-import { SCENARIO_PLAN_DIR, checkScenario, findScenarios } from '../../packages/mcp-server/src/lib/testing/plan-scenarios.js';
+import { SCENARIO_PLAN_DIR, checkScenario, findScenarios, type PlanScenario } from '../../packages/mcp-server/src/lib/testing/plan-scenarios.js';
 
 const PROGRESS_PATH = '.cvm/uplan-progress.json';
 // the client runs from test/integration
@@ -201,33 +201,36 @@ class CVMMcpTestClient {
     }
   }
 
-  // each scenario: the planexecutor on its plan, answered by its override, prompts checked against its phases
+  // each scenario: the planexecutor on its plan, answered by its override, prompts checked against its phases;
+  // the run stops at the first scenario that fails (testing-principles 6.3)
   private async runScenarios(name: string): Promise<Outcome> {
     const scenarios = findScenarios(name);
     if (scenarios.length === 0) {
       return decideOutcome({ scenarioError: `no scenario named "${name}"`, finalText: '', outputFound: false });
     }
-    const failures: string[] = [];
     for (const scenario of scenarios) {
-      const programId = this.nextId('scenario');
-      const loaded = await this.loadPlan(join(SCENARIO_PLANS, scenario.plan), programId, false);
-      let problem = loaded.planError ?? loaded.loadError;
-      if (problem === undefined) {
-        const run = await this.execute(programId, createPlanCC(scenario.override), false);
-        problem = run.startError ?? run.taskError ??
-          (run.finalText.startsWith('Error:') ? run.finalText : checkScenario(scenario, run.prompts));
-      }
-      console.log(`${problem === undefined ? '✓' : '✗'} ${scenario.name}${problem === undefined ? '' : ' — ' + problem}`);
+      const problem = await this.scenarioProblem(scenario);
       if (problem !== undefined) {
-        failures.push(`${scenario.name}: ${problem}`);
+        console.log(`✗ ${scenario.name} — ${problem}`);
+        return decideOutcome({ scenarioError: `${scenario.name}: ${problem}`, finalText: '', outputFound: false });
       }
+      console.log(`✓ ${scenario.name}`);
     }
-    console.log(`\nScenarios: ${scenarios.length - failures.length}/${scenarios.length} passed`);
-    return decideOutcome({
-      scenarioError: failures.length > 0 ? failures.join(' || ') : undefined,
-      finalText: 'Execution completed',
-      outputFound: true
-    });
+    console.log(`\nScenarios: ${scenarios.length}/${scenarios.length} passed`);
+    return decideOutcome({ finalText: 'Execution completed', outputFound: true });
+  }
+
+  // what is wrong with one scenario's run; undefined when its prompts are as it says
+  private async scenarioProblem(scenario: PlanScenario): Promise<string | undefined> {
+    const programId = this.nextId('scenario');
+    const loaded = await this.loadPlan(join(SCENARIO_PLANS, scenario.plan), programId, false);
+    const loadProblem = loaded.planError ?? loaded.loadError;
+    if (loadProblem !== undefined) {
+      return loadProblem;
+    }
+    const run = await this.execute(programId, createPlanCC(scenario.override), false);
+    return run.startError ?? run.taskError ??
+      (run.finalText.startsWith('Error:') ? run.finalText : checkScenario(scenario, run.prompts));
   }
 
   async cleanup(): Promise<void> {
