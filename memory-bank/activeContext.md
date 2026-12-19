@@ -1,44 +1,16 @@
 §MBEL:5.0
 
 [STATUS]
-@state::CLOSE{/dev:j-close 2026-12-19;cvm-server 3.1.0 on branch(package.json+CHANGELOG+repo-config.spec);acceptance run on ~/open-code-test(distro Ai) with tgz 3.1.0-local.1 via claude mcp local scope→user:"sembra che va bene"}
-@feature::10-submit-wording
-@branch::feature/10-submit-wording{pushed}
-@plan::tasks/10-submit-wording/plan.md{tddab;8 blocks;parsePlan valid;.cvm/uplan.json=this plan,previous→uplan.json.bak}
-@issue::#14{planexecutor prompts ask written text→models end turn ¬submitTask}
-@notes::tasks/10-submit-wording/notes.md{Requirements 13 items confirmed;Analysis;Inventory;Code Organization approved}
-@lastClosed::09-mcp-sdk-v2{j-close 2026-10-11;merged→main 64966fe;pushed;history.md §2026-10-11}
+@state::IDLE
+@lastClosed::10-submit-wording{j-close 2026-12-19;merged→main 6bc96d0(fast-forward);pushed;cvm-server 3.1.0 in package.json+CHANGELOG,¬released;history.md §2026-12-19}
 
-[FEATURE10]
-©User>decided::
-- gates in JSON←"models cheated on a one-word verdict;a JSON per item forces real checks"
-- CROSS-CHECK→GREEN-GATE{closes GREEN;before VERIFY};RE-VERIFY gone;program computes verdict;¬passed/failed
-- VERIFY keys c1..cN←successItems{parser already splits `- [ ]` lines;parsePlan was joining them}
-- 3 compiler fixes in{unsupported operator→compile error;all var declarators;&&/|| short-circuit}
-- verification layers::TS type-check{uplan typed in program}→scenarios in real VM{¬Node run;dropped 2026-12-18 in 2nd review}→automated MCP run in run-all-tests.sh{user:"tests our VM"}→real run by Claude on a real plan(cvm-dbg)+user's plan 07 on local model
-@blocks::01 unsupported-operators|02 all-declarators|03 short-circuit|04 uplan-builder|05 program-test-harness|06 planexecutor-gates|07 prompt-wording|08 mcp-run
-@order::06←03+04+05;07←06;08←05+06+07
-!gateRedToday::none{shellcheck×4 removed by block 08;ast-grep TODO×5 removed by block 01}
->block01✓::binary-expression.ts=BINARY_OPCODES table+refuse before operands(assignment msg|Unsupported operator: <tok>);unary: ++/-- on non-identifier→"++ and -- need a variable",other prefix→Unsupported operator
->afterPlan✓{2026-12-19,user asked}::testing/plan-scenarios.ts=81 scenarios(per gate:accepted shapes,unreadable answers→re-ask,false→FIX naming items,limitless;skipped tests;skipped verification;sample-plan 3 blocks)+checkScenario;run in VM(planexecutor.spec -t scenarios)+via MCP(mcp-test-client --scenario=<name>|all;bash test/programs/run-plan-scenarios.sh;run-all-tests entry);docs test/programs/tddab/README.md;planexecutor gate extraction rewritten{scan { } positions,top-level objects with a gate key,echoed all-null template dropped,0→"no JSON object with the keys",>1→"more than one…send exactly one"};proven:old executor fails 9/81 via MCP;programs/tsconfig.json for editor(lib ES2022,types [])
->block08✓::mcp-test-client --plan=<plan.md>{rm .cvm/uplan-progress.json→parsePlan→loadFile @planexecutor→getTask loop answered by createPlanCC();planError|taskError→exit 1};e2e-outcome ClientArgs.planPath+programPath optional;run-all-tests.sh section 12-planexecutor(sample-plan+sample-step-plan);shellcheck 0(basename/dirname --);client any→firstText;e2e 66/66
->block07✓::every planexecutor prompt=endDone|endJson opening("This task ends with one submitTask call whose result is…")+header+body+submitDone|submitJson;missionCtx after header in RED/EXECUTE and in FINAL REVIEW;FINAL REVIEW runs the mission's final commands(full suite if none),¬report;scopeBlock says criteria commands run as written(Regression incl.)
->block06✓::planexecutor.ts flow RED→GREEN→GREEN-GATE→VERIFY→MB→COMMIT|EXECUTE→VERIFY→MB→COMMIT;gate loop inline ×3(generated identical;keys redKeys|c1..cN;invalid→re-ask with reason "Your previous answer was not accepted";false→FIX naming failed items;headers "(attempt k)","(green-gate fix k)","(verify fix k)");block without successItems/redItems→ERROR+return;submitTest gone;planexecutor.spec rewritten on runInVm+createPlanCC;tddab-e2e runs sample plans via runInVm;PLAN_FORMAT+README+skills/cvm-plan-execute describe new cycle
->block05✓::packages/mcp-server/src/lib/testing/{plan-cc.ts=phaseOf+templateOf+createPlanCC(override);plan-run.ts=runInVm(source,cc,files?)→{prompts,output,files}(real VMManager+FileStorageAdapter in mkdtemp,in-memory FileSystemService,500-prompt limit)+typeCheckProgram(path)("line N: msg",strict,lib es2022,types [])};planexecutor.ts head typed{fs/console declared,UplanBlock+Uplan interfaces,data: Uplan},strict-clean
->block04✓::packages/mcp-server/src/lib/uplan.ts=buildUplan(mission,sourceFile,{block,refFile}[],sourceFiles?)+toUplanBlock+toRedKey+findDuplicateRedKey+deducePlanType{exported from index.ts};blocks gain redItems+successItems;multi-file blocks no longer carry isAction(executor reads data.type)
->block03✓::&&/|| short-circuit{<a> STORE tmp LOAD tmp JUMP_IF_FALSE|TRUE L1 <b> JUMP L2 L1:LOAD tmp L2:};AND/OR opcodes+handlers kept for stored bytecode;e2e 64/64
->block02✓::variable-statement.ts loops every declarator{as for-statement.ts}
+[LIVE]
 !lint::repo has ~150 eslint warnings(no-explicit-any,pre-existing,¬declared in mission);touched files kept at 0
 >statusline::ai-agent statusline.py reads v1 log lines→wrong phase with 3.1.0;spec tasks/10-submit-wording/statusline-spec.md→issue LadislavSopko/ai-agent#41{V2 detected by successItems in uplan.json}
 >nx::Nx Console prompt blocked every nx command(no TTY)→user chose no auto-install 2026-12-19(preference in home)
-?out::plugin-move fixes{user mentioned,¬specified};release of new cvm-server;runtime-error-before-CC→prompt(vm.ts)
-
-[SETUP2026-12-18]
-✓.ai-agent submodule removed→plugin dev@ai-agent 2.32.16{commit 6976d36}
+?out::plugin-move fixes{user mentioned,¬specified};runtime-error-before-CC→prompt(vm.ts)
 ✓git-crypt+.00-secrets/{de14d5e};!user must save git-crypt.key in password manager then shred it{file ignored,in repo root}
-✓j-settings.md rewritten{8f10f58;@set-version 2.32.16;gate=nx typecheck+lint,shellcheck,ast-grep _shared+shell;tests nx+vitest --bail=1}
-✓CLAUDE.md::THE USER block{programmer;Italian}+MB autoload imports
-!main::3 setup commits local only{¬pushed to origin/main;they are on origin via the feature branch}
+?release::cvm-server 3.1.0 on main→/dev:j-release(PR main→production,CI,user merge,CD)→then §release steps+`claude mcp remove cvm -s local` in ~/open-code-test(distro Ai);ai-agent#41 statusline fix ideally same time
 
 [RELEASED]
 ✓cvm-server@3.0.0::2026-10-11 via PR #13 main→production→CI verify green(Actions v7,e2e 64/64)→user merge→CD release.yml(OIDC,provenance,sigstore logIndex 3204776013)→npm latest=3.0.0{deps @modelcontextprotocol/server ^2.3.1,zod ^4.2.0;engines node>=22}

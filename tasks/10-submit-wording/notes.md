@@ -237,5 +237,5 @@ PLAN, 2026-12-18 — from `tddab-planner.md` and `overlays/typescript/tddab.md`,
 - [x] Inventory done
 - [x] Organization approved
 - [x] Plan reviewed
-- [ ] Development done (/dev:j-cvm-exec-plan)
-- [ ] Closed (/dev:j-close)
+- [x] Development done (/dev:j-cvm-exec-plan)
+- [x] Closed (/dev:j-close) — 2026-12-19, merged into main (6bc96d0); cvm-server 3.1.0 to release with /dev:j-release
